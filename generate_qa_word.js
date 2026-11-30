@@ -102,9 +102,9 @@ async function main() {
         makeTable(
           ["Câu", "Câu hỏi Phản biện của Ban Giám khảo", "Trọng tâm Trả lời Chuẩn"],
           [
-            ["11", "Con số 520 triệu doanh thu năm 1 và hòa vốn tháng thứ 5 tính như thế nào?", "- Chi phí năm đầu khoảng 220 triệu (Cloud Serverless 36tr, API Gemini 44tr, Vận hành 140tr) -> trung bình ~18,3 triệu/tháng.\n- Chỉ cần đạt mốc ~110 shop dùng gói Pro 199.000đ/tháng (~21,9 triệu/tháng) kết hợp phí chia sẻ Affiliate là vượt điểm hòa vốn vào tháng thứ 5."],
+            ["11", "Con số 320 triệu doanh thu năm 1 và hòa vốn tháng thứ 5 tính như thế nào?", "- Chi phí năm đầu khoảng 220 triệu (Cloud Serverless 36tr, API Gemini 44tr, Vận hành 140tr) -> trung bình ~18,33 triệu/tháng.\n- Doanh thu 320 triệu gồm 276tr SaaS (BQ ~100 shop/tháng) + 44tr Affiliate/API; chỉ cần đạt mốc ~110 shop dùng gói Pro 199.000đ/tháng (~21,89 triệu/tháng) là vượt điểm hòa vốn vào tháng thứ 5."],
             ["12", "Chiến lược cụ thể để có được 110 shop đầu tiên là gì?", "- Áp dụng mô hình Freemium: miễn phí 30 ngày / 50 bài AI đầu tiên để các hộ kinh doanh tại xã Ngãi Giao và khu vực lân cận trải nghiệm ra đơn thật trên Fanpage/Zalo trước khi thu phí 199k/tháng."],
-            ["13", "Tại sao biên lợi nhuận ròng lại cao (57,7% lên 64%)?", "- Vì phần mềm chạy trên kiến trúc Serverless (Vercel/Supabase), chi phí biên cho mỗi khách hàng mới tăng thêm rất thấp; không cần đội ngũ nhân viên cài đặt trực tiếp tại cửa hàng."],
+            ["13", "Tại sao biên lợi nhuận ròng giữ ở mức thận trọng 31,3% – 38,1%?", "- Dù hạ tầng Serverless giúp chi phí máy chủ thấp, nhóm dự trù đầy đủ chi phí nhân sự hỗ trợ, marketing và pháp lý khi mở rộng (OPEX 220tr → 650tr → 1,80 tỷ), đảm bảo con số thực tế (lãi 100tr → 400tr → 1,00 tỷ)."],
             ["14", "Rủi ro lớn nhất của dự án là gì và cách kiểm soát?", "- Rủi ro phụ thuộc API nền tảng (Facebook thay đổi chính sách token, Gemini quá tải): nhóm đã xây dựng cơ chế fallback đa model Gemini và chế độ đóng gói sẵn nội dung để copy đăng tay khi API gián đoạn."],
             ["15", "Thông điệp & đóng góp thực chất của 2 học sinh THPT đối với cộng đồng?", "- Giúp hộ kinh doanh truyền thống tiếp cận AI và chuyển đổi số với chi phí bình dân, đồng thời mở ra mô hình học đi đôi với hành, giúp học sinh/sinh viên tạo thu nhập minh bạch không cần vốn."]
           ],

@@ -610,21 +610,21 @@ async function buildOnlyFile02Excel() {
 
   const finRows = [
     { code: "A", name: "CHỈ SỐ QUY MÔ NGƯỜI DÙNG & GIAO DỊCH", unit: "", y1: "", y2: "", y3: "", note: "" },
-    { code: "A1", name: "- Số lượng người dùng trả phí (Active Paid Users)", unit: "Users", y1: 250, y2: 1100, y3: 3800, note: "Chuyển đổi từ tệp khảo sát N = 5.240 chủ shop" },
-    { code: "A2", name: "- Số lượng CTV Affiliate Gen Z hoạt động", unit: "CTV", y1: 1200, y2: 4500, y3: 15000, note: "Mở rộng từ tệp khảo sát N = 5.680 HS-SV" },
-    { code: "A3", name: "- Tổng lượt Click qua Shortlink /r/:code", unit: "Clicks", y1: 950000, y2: 4800000, y3: 18500000, note: "Tỷ lệ CTR trung bình theo khảo sát (88% tương tác)" },
+    { code: "A1", name: "- Số lượng người dùng trả phí (Active Paid Users)", unit: "Users", y1: 160, y2: 420, y3: 1050, note: "Chuyển đổi thực tế từ tệp khảo sát N = 5.240 chủ shop" },
+    { code: "A2", name: "- Số lượng CTV Affiliate Gen Z hoạt động", unit: "CTV", y1: 800, y2: 2500, y3: 6000, note: "Mở rộng từ tệp khảo sát N = 5.680 HS-SV" },
+    { code: "A3", name: "- Tổng lượt Click qua Shortlink /r/:code", unit: "Clicks", y1: 500000, y2: 1800000, y3: 4500000, note: "CTR khảo sát 88%; CVR ~1,8% -> 1,9% -> 2,1%" },
     { code: "B", name: "CƠ CẤU DOANH THU THUẦN (REVENUE)", unit: "", y1: "", y2: "", y3: "", note: "" },
-    { code: "B1", name: "- Doanh thu Thuê bao SaaS (Gói Pro 199k & Team 499k)", unit: "VNĐ", y1: 420000000, y2: 1820000000, y3: 6350000000, note: "54% người bán chọn mức 150k-250k/tháng" },
-    { code: "B2", name: "- Doanh thu Chia sẻ Hoa hồng Affiliate & API Kho", unit: "VNĐ", y1: 100000000, y2: 600000000, y3: 2680000000, note: "Phí nền tảng FinTech & kết nối danh mục đa ngành" },
-    { code: "BT", name: "TỔNG DOANH THU THUẦN", unit: "VNĐ", y1: 520000000, y2: 2420000000, y3: 9030000000, note: "Tăng trưởng bền vững theo quy mô mạng lưới" },
+    { code: "B1", name: "- Doanh thu Thuê bao SaaS (Gói Pro 199k & Team 499k)", unit: "VNĐ", y1: 276000000, y2: 850000000, y3: 2250000000, note: "BQ ~100/290/740 shop/tháng x ARPU 230k-253k x 12T" },
+    { code: "B2", name: "- Doanh thu Chia sẻ Hoa hồng Affiliate & API Kho", unit: "VNĐ", y1: 44000000, y2: 200000000, y3: 550000000, note: "2% phí nền tảng & API kho trên GMV 2,2 tỷ -> 10 tỷ -> 27,5 tỷ" },
+    { code: "BT", name: "TỔNG DOANH THU THUẦN", unit: "VNĐ", y1: 320000000, y2: 1050000000, y3: 2800000000, note: "Tăng trưởng bền vững (Tổng 3 năm = 4,17 tỷ)" },
     { code: "C", name: "CƠ CẤU CHI PHÍ HOẠT ĐỘNG (OPEX)", unit: "", y1: "", y2: "", y3: "", note: "" },
-    { code: "C1", name: "- Chi phí Hạ tầng Cloud (Vercel, Supabase, Domain)", unit: "VNĐ", y1: 36000000, y2: 140000000, y3: 450000000, note: "Kiến trúc Serverless tối ưu chi phí" },
-    { code: "C2", name: "- Chi phí API Google Gemini & Kết nối Đa nền tảng", unit: "VNĐ", y1: 44000000, y2: 190000000, y3: 650000000, note: "Sử dụng Gemini Flash tối ưu token" },
-    { code: "C3", name: "- Chi phí R&D, Vận hành, Hỗ trợ & Cộng đồng Học đường", unit: "VNĐ", y1: 140000000, y2: 650000000, y3: 2150000000, note: "Phát triển CLB Khởi nghiệp & chăm sóc khách hàng" },
-    { code: "CT", name: "TỔNG CHI PHÍ HOẠT ĐỘNG", unit: "VNĐ", y1: 220000000, y2: 980000000, y3: 3250000000, note: "Kiểm soát chi phí ~36% - 42% doanh thu" },
+    { code: "C1", name: "- Chi phí Hạ tầng Cloud (Vercel, Supabase, Domain)", unit: "VNĐ", y1: 36000000, y2: 90000000, y3: 200000000, note: "Y1: 3tr/tháng; mở rộng Compute Y2-Y3" },
+    { code: "C2", name: "- Chi phí API Google Gemini & Kết nối Đa nền tảng", unit: "VNĐ", y1: 44000000, y2: 130000000, y3: 300000000, note: "Gemini Flash tối ưu token + API Sàn" },
+    { code: "C3", name: "- Chi phí R&D, Vận hành, Hỗ trợ & Cộng đồng Học đường", unit: "VNĐ", y1: 140000000, y2: 430000000, y3: 1300000000, note: "Y1: CSKH 72tr + CĐ 44tr + DP 24tr; mở rộng nhân sự Y2-Y3" },
+    { code: "CT", name: "TỔNG CHI PHÍ HOẠT ĐỘNG", unit: "VNĐ", y1: 220000000, y2: 650000000, y3: 1800000000, note: "Kiểm soát chi phí ~62% - 69% doanh thu" },
     { code: "D", name: "CHỈ SỐ LỢI NHUẬN & HIỆU QUẢ ĐẦU TƯ", unit: "", y1: "", y2: "", y3: "", note: "" },
-    { code: "D1", name: "LỢI NHUẬN TRƯỚC THUẾ (EBT)", unit: "VNĐ", y1: 300000000, y2: 1440000000, y3: 5780000000, note: "Khẳng định tính khả thi thương mại cao" },
-    { code: "D2", name: "- Biên lợi nhuận ròng (Net Profit Margin)", unit: "%", y1: 0.577, y2: 0.595, y3: 0.640, note: "Đạt điểm hòa vốn vào Tháng thứ 5 của Năm 1" }
+    { code: "D1", name: "LỢI NHUẬN TRƯỚC THUẾ (EBT)", unit: "VNĐ", y1: 100000000, y2: 400000000, y3: 1000000000, note: "Tổng lãi ròng 3 năm = 1,50 tỷ đ" },
+    { code: "D2", name: "- Biên lợi nhuận ròng (Net Profit Margin)", unit: "%", y1: 0.313, y2: 0.381, y3: 0.357, note: "Đạt điểm hòa vốn vào Tháng thứ 5 của Năm 1" }
   ];
 
   finRows.forEach((rowObj, idx) => {

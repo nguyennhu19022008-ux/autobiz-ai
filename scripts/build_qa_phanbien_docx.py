@@ -160,12 +160,12 @@ def main():
 
     add_p(doc, 'NHÓM 3: TÀI CHÍNH, HÒA VỐN, KIỂM THỬ & TÁC ĐỘNG XÃ HỘI (KHANG THỊNH & VƯƠNG GIA)', size=12, bold=True, color=BURGUNDY, sb=10, sa=4)
     add_qa_table(doc, [
-        ('14', 'Con số 520 triệu doanh thu năm 1 và hòa vốn tháng thứ 5 tính như thế nào?',
-         '- Chi phí năm đầu 220 triệu (Cloud Serverless 36tr, API Gemini 44tr, Vận hành & hỗ trợ 140tr) -> trung bình ~18,3 triệu/tháng.\n- Chỉ cần đạt mốc ~110 shop dùng gói Pro 199.000đ/tháng (~21,9 triệu/tháng) kết hợp phí chia sẻ Affiliate là vượt điểm hòa vốn vào tháng thứ 5.'),
+        ('14', 'Con số 320 triệu doanh thu năm 1 (2,8 tỷ năm 3) và hòa vốn tháng thứ 5 tính như thế nào?',
+         '- Chi phí năm đầu 220 triệu (Cloud Serverless 36tr, API Gemini & Proxy 44tr, Hỗ trợ CSKH 72tr, Cộng đồng 44tr, Dự phòng 24tr) -> trung bình ~18,33 triệu/tháng.\n- Doanh thu Năm 1 (320 triệu): cuối năm 160 shop (bình quân ~100 shop/tháng × ARPU 230k × 12T = 276tr SaaS) + 2% phí nền tảng/API trên ~2,2 tỷ GMV = 44tr Affiliate. Năm 2 đạt 1,05 tỷ (420 shop), Năm 3 đạt 2,80 tỷ (1.050 shop) — tổng lãi 3 năm 1,50 tỷ.\n- Hòa vốn tại tháng thứ 5 khi cán mốc ~110 shop Pro (110 × 199.000đ = 21,89 triệu/tháng > 18,33 triệu định phí).'),
         ('15', 'Chiến lược cụ thể để có được 110 shop đầu tiên là gì?',
          '- Áp dụng mô hình Freemium: miễn phí 30 ngày / 50 bài AI đầu tiên cho các hộ kinh doanh tại xã Ngãi Giao & khu vực lân cận trải nghiệm ra đơn thật trên Fanpage/Link Bio trước khi thu phí 199k/tháng.'),
-        ('16', 'Tại sao biên lợi nhuận ròng lại cao (57,7% lên 64%)?',
-         '- Kiến trúc Serverless (Vercel + Supabase Postgres) giúp chi phí biên cho mỗi khách hàng mới tăng thêm rất thấp; người dùng tự đăng ký, tự cấu hình cài đặt 4 tab và sử dụng ngay mà không cần đội kỹ thuật lắp đặt tận nơi.'),
+        ('16', 'Tại sao biên lợi nhuận ròng giữ ở mức thận trọng 31,3% – 38,1%?',
+         '- Dù hạ tầng Serverless (Vercel + Supabase) giúp chi phí máy chủ thấp, khi mở rộng lên 420–1.050 shop ở Năm 2–3 nhóm vẫn dự trù đầy đủ chi phí nhân sự hỗ trợ, marketing địa phương và pháp lý (OPEX 220tr → 650tr → 1,80 tỷ, chiếm ~62%–69% doanh thu), đưa biên lãi ròng về mức thực tế 31,3% → 38,1% → 35,7%.\n- Lãi ròng Năm 1 (100tr) phân bổ: 50% R&D AI (50tr), 30% Thị trường (30tr), 15% Dự phòng API (15tr) và 5% tài trợ CLB Khởi nghiệp (5tr -> 50tr/Năm 3, đủ tài trợ >= 20 CLB).'),
         ('17', 'Rủi ro lớn nhất của dự án là gì và cách kiểm soát?',
          '- Rủi ro pháp nhân (< 18 tuổi): giai đoạn thi miễn phí hoàn toàn; khi thương mại hóa đăng ký Hộ kinh doanh đứng tên người giám hộ hợp pháp.\n- Rủi ro API bên thứ ba: đã có cơ chế fallback đa model Gemini, đóng gói bài sẵn copy đăng tay và nhập báo cáo CSV/XLSX khi sàn thay đổi API.'),
         ('18', 'Nhóm đã kiểm thử hệ thống kỹ đến mức nào trước khi đem dự thi?',

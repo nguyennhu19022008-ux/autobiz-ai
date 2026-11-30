@@ -40,9 +40,9 @@ def make_fig1():
 
     boxes = [
         (0.25, 2.02, 2.0, 1.35, '1. EXTENSION AB (MV3)', 'Thu thập tên, giá,\nngành hàng & tối đa\n6 ảnh SP từ sàn TMĐT', C_INK),
-        (2.55, 2.02, 2.1, 1.35, '2. GEMINI AI STUDIO', 'Sinh song song 4 kênh\n(FB, TikTok, Zalo, Shopee)\n+ Bật/Tắt app không dùng', C_BURGUNDY),
+        (2.55, 2.02, 2.1, 1.35, '2. GEMINI AI STUDIO', 'Sinh song song 5 kênh\n(FB, IG, TikTok, Zalo, Shopee)\n+ Bật/Tắt từng kênh', C_BURGUNDY),
         (4.95, 2.02, 2.1, 1.35, '3. PHÂN PHỐI & /r/:code', 'Đăng Fanpage (Graph API)\n& gắn Shortlink UTM\nđịnh danh từng CTV (SubID)', C_AMBER),
-        (7.35, 2.02, 2.85, 1.35, '4. FINTECH ĐỐI SOÁT (5ms)', 'Đo Click thật -> Chốt đơn\n-> GMV, Hoa hồng CTV &\nTiền thực thu Chủ shop', C_GREEN),
+        (7.35, 2.02, 2.85, 1.35, '4. FINTECH & VIETQR (5ms)', 'Click không mua = 0đ\nĐo GMV, Thực thu &\nchi trả VietQR chuẩn Napas', C_GREEN),
     ]
     for x, y, w, h, title, body, col in boxes:
         rect = patches.FancyBboxPatch((x, y), w, h, boxstyle='round,pad=0.05,rounding_size=0.08',
@@ -129,7 +129,7 @@ def make_fig2():
 def make_fig3():
     categories = [
         'Lấy SP & Ảnh\n1 chạm',
-        'AI Sinh bài\n4 Kênh',
+        'AI Sinh bài\n5 Kênh',
         'Đo Click, GMV\n& Lãi CTV',
         'Tiết kiệm\nChi phí (80%)',
         'An toàn API\nChính thống'
@@ -138,11 +138,11 @@ def make_fig3():
     angles = np.linspace(0, 2 * np.pi, N, endpoint=False).tolist()
     angles += angles[:1]
 
-    autobiz = [9.5, 9.2, 9.6, 9.5, 9.2] + [9.5]
+    autobiz = [9.5, 9.5, 9.6, 9.5, 9.2] + [9.5]
     chatgpt = [2.0, 7.5, 1.0, 5.0, 8.0] + [2.0]
     sapo    = [4.5, 2.0, 5.5, 4.0, 9.0] + [4.5]
 
-    fig, ax = plt.subplots(figsize=(8.8, 4.4), subplot_kw=dict(polar=True), dpi=300)
+    fig, ax = plt.subplots(figsize=(9.6, 5.1), subplot_kw=dict(polar=True), dpi=300)
     fig.patch.set_facecolor('white')
 
     ax.plot(angles, autobiz, linewidth=2.4, color=C_BURGUNDY, label='AutoBiz AI (Từ 199k/tháng)')
@@ -152,15 +152,17 @@ def make_fig3():
     ax.plot(angles, chatgpt, linewidth=1.8, linestyle=':', color=C_AMBER, label='AI Viết bài rời (ChatGPT)')
 
     ax.set_xticks(angles[:-1])
-    ax.set_xticklabels(categories, fontsize=9.5, fontweight='bold', color=C_INK)
-    ax.set_ylim(0, 10)
+    ax.set_xticklabels(categories, fontsize=9.8, fontweight='bold', color=C_INK)
+    ax.tick_params(axis='x', pad=18)
+    ax.set_ylim(0, 10.2)
     ax.set_yticks([2, 4, 6, 8, 10])
     ax.set_yticklabels(['2', '4', '6', '8', '10'], fontsize=8, color=C_SLATE)
-    ax.set_title('So sánh Năng lực Cạnh tranh Theo 5 Trụ cột Giá trị (Thang 10)', fontsize=12, fontweight='bold', color=C_BURGUNDY, pad=18)
-    ax.legend(loc='upper right', bbox_to_anchor=(1.36, 1.08), fontsize=8.8, frameon=True)
+    ax.set_rlabel_position(36)
+    ax.set_title('So sánh Năng lực Cạnh tranh Theo 5 Trụ cột Giá trị (Thang 10)', fontsize=12, fontweight='bold', color=C_BURGUNDY, pad=28)
+    ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=8.8, frameon=True)
 
     plt.tight_layout()
-    plt.savefig(os.path.join(OUT_DIR, 'fig3_competitive_radar.png'), dpi=300, bbox_inches='tight')
+    plt.savefig(os.path.join(OUT_DIR, 'fig3_competitive_radar.png'), dpi=300, bbox_inches='tight', pad_inches=0.12)
     plt.close()
 
 # ---------------------------------------------------------
@@ -168,35 +170,44 @@ def make_fig3():
 # ---------------------------------------------------------
 def make_fig4():
     quarters = ['Quý 1/2027', 'Quý 2/2027\n(Hòa vốn T5)', 'Quý 3/2027', 'Quý 4/2027']
-    rev = [45, 95, 160, 220]      # Tổng = 520 triệu
-    opex = [55, 55, 55, 55]       # Tổng = 220 triệu
-    cum_profit = [-10, 30, 135, 300]  # Lợi nhuận lũy kế = 300 triệu
+    rev = [40, 75, 95, 110]          # Tổng = 320 triệu
+    opex = [55, 55, 55, 55]          # Tổng = 220 triệu
+    cum_profit = [-15, 5, 45, 100]   # Lợi nhuận lũy kế = 100 triệu
 
     x = np.arange(len(quarters))
     width = 0.34
 
-    fig, ax1 = plt.subplots(figsize=(9.5, 4.1), dpi=300)
+    fig, ax1 = plt.subplots(figsize=(9.5, 4.3), dpi=300)
     fig.patch.set_facecolor('white')
 
     b1 = ax1.bar(x - width/2, rev, width, label='Doanh thu thuần (triệu đ)', color=C_INK)
     b2 = ax1.bar(x + width/2, opex, width, label='Chi phí vận hành OPEX (triệu đ)', color=C_LIGHT, edgecolor=C_SLATE)
     ax1.set_ylabel('Doanh thu & Chi phí (Triệu VNĐ)', fontsize=10, color=C_INK)
-    ax1.set_ylim(0, 360)
+    ax1.set_ylim(-38, 152)
     ax1.set_xticks(x)
     ax1.set_xticklabels(quarters, fontsize=9.5, fontweight='bold', color=C_INK)
     ax1.spines['top'].set_visible(False)
 
-    ax1.plot(x, cum_profit, color=C_BURGUNDY, marker='o', linewidth=2.4, markersize=7, label='Lợi nhuận lũy kế (triệu đ)')
-    ax1.axhline(0, color=C_SLATE, linewidth=0.8, linestyle='--')
+    ax1.plot(x, cum_profit, color=C_BURGUNDY, marker='o', linewidth=2.4, markersize=7, zorder=5, label='Lợi nhuận lũy kế (triệu đ)')
+    ax1.axhline(0, color=C_SLATE, linewidth=0.9, linestyle='--')
 
     for bar in b1:
         h = bar.get_height()
-        ax1.text(bar.get_x() + bar.get_width()/2, h + 6, f'{h}tr', ha='center', fontsize=8.5, fontweight='bold', color=C_INK)
-    for xi, cp in zip(x, cum_profit):
-        offset = 14 if cp >= 0 else -18
-        ax1.text(xi, cp + offset, f'{cp:+d}tr', ha='center', fontsize=9, fontweight='bold', color=C_BURGUNDY)
+        ax1.text(bar.get_x() + bar.get_width()/2, h + 3.5, f'{h}tr', ha='center', va='bottom', fontsize=8.5, fontweight='bold', color=C_INK)
 
-    ax1.set_title('Dòng tiền Theo Quý Năm 1 (2027) — Hòa vốn Tháng thứ 5, Lãi Lũy kế 300 Triệu',
+    label_cfg = [
+        (x[0], cum_profit[0] - 9, 'top'),
+        (x[1] + 0.19, cum_profit[1] - 7, 'top'),
+        (x[2] + 0.19, cum_profit[2] - 2, 'center'),
+        (x[3] + 0.16, cum_profit[3] + 6, 'bottom'),
+    ]
+    for (lx, ly, va), cp in zip(label_cfg, cum_profit):
+        ax1.text(
+            lx, ly, f'{cp:+d}tr', ha='center', va=va, fontsize=8.8, fontweight='bold', color=C_BURGUNDY, zorder=6,
+            bbox=dict(boxstyle='round,pad=0.16', facecolor='white', edgecolor='none', alpha=0.92)
+        )
+
+    ax1.set_title('Dòng tiền Theo Quý Năm 1 (2027) — Hòa vốn Tháng thứ 5, Lãi Lũy kế 100 Triệu',
                   fontsize=11.5, fontweight='bold', color=C_BURGUNDY, pad=12)
     ax1.legend(loc='upper left', fontsize=8.8, frameon=True)
 
@@ -205,7 +216,7 @@ def make_fig4():
     plt.close()
 
 # ---------------------------------------------------------
-# HÌNH 5: DONUT KÉP CƠ CẤU CHI PHÍ (220TR) & PHÂN BỔ THẶNG DƯ (300TR)
+# HÌNH 5: DONUT KÉP CƠ CẤU CHI PHÍ (220TR) & PHÂN BỔ THẶNG DƯ (100TR)
 # ---------------------------------------------------------
 def make_fig5():
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.2, 4.0), dpi=300)
@@ -219,10 +230,10 @@ def make_fig5():
     ax1.set_title('Cơ cấu Chi phí Năm 1 (2027)', fontsize=11, fontweight='bold', color=C_INK)
 
     s_vals = [50, 30, 15, 5]
-    s_labels = ['Tái đầu tư R&D AI\n(50%)', 'Mở rộng Thị trường\n(30%)', 'Quỹ Dự phòng Rủi ro\n(15%)', 'Quỹ Học đường\n(5%)']
+    s_labels = ['Tái đầu tư R&D AI\n(50% | 50tr)', 'Mở rộng Thị trường\n(30% | 30tr)', 'Quỹ Dự phòng Rủi ro\n(15% | 15tr)', 'Quỹ Học đường\n(5% | 5tr)']
     ax2.pie(s_vals, labels=s_labels, startangle=90, colors=[C_BURGUNDY, C_AMBER, C_GREEN, C_LIGHT],
             wedgeprops=dict(width=0.42, edgecolor='black', linewidth=1.0), textprops={'fontsize': 8.8, 'color': C_INK})
-    ax2.text(0, 0, '300tr\nThặng dư', ha='center', va='center', fontsize=11, fontweight='bold', color=C_BURGUNDY)
+    ax2.text(0, 0, '100tr\nThặng dư', ha='center', va='center', fontsize=11, fontweight='bold', color=C_BURGUNDY)
     ax2.set_title('Phân bổ Thặng dư & Quỹ Cộng đồng', fontsize=11, fontweight='bold', color=C_BURGUNDY)
 
     plt.tight_layout()
@@ -230,16 +241,16 @@ def make_fig5():
     plt.close()
 
 # ---------------------------------------------------------
-# HÌNH 6: BIỂU ĐỒ LỘ TRÌNH THỰC THI 2026 – 2028 (GANTT)
+# HÌNH 6: BIỂU ĐỒ LỘ TRÌNH THỰC THI 2026 – 2029 (GANTT)
 # ---------------------------------------------------------
 def make_fig6():
     tasks = [
-        'GĐ1: WebApp 5 Phân hệ, Extension v2.0 & Vercel Live [ĐÃ XONG]',
-        'GĐ2: Khảo sát N=10.920 & Chạy thật Fanpage Laptop Vương Gia [ĐÃ XONG]',
-        'GĐ3: Dự thi Cấp Thành phố & Gắn Supabase Cloud riêng (12/2026–01/2027)',
+        'GĐ1: WebApp 6 Phân hệ, Extension v2.0 & Vercel + Supabase [ĐÃ XONG]',
+        'GĐ2: Khảo sát N=10.920 & Đối soát thật GMV 11,65tr + VietQR [ĐÃ XONG]',
+        'GĐ3: Dự thi Cấp Thành phố & Đối soát Shop/CTV Thực tế (12/2026–01/2027)',
         'GĐ4: Freemium 30 ngày tại Ngãi Giao → 110 Shop Hòa vốn (Q2/2027)',
-        'GĐ5: Xin duyệt TikTok / Zalo OA API & Đạt 520tr (Cuối 2027)',
-        'GĐ6: Mở rộng toàn quốc → 2,42 tỷ (2028) & 9,03 tỷ (2029)'
+        'GĐ5: Xin duyệt TikTok / Zalo OA API & Đạt 320tr (Cuối 2027)',
+        'GĐ6: Mở rộng liên tỉnh → 1,05 tỷ (2028) & 2,80 tỷ (2029)'
     ]
     starts = [0, 0.2, 1.0, 2.5, 4.5, 6.5]
     durations = [1.0, 1.0, 1.6, 2.2, 2.5, 3.5]
@@ -256,7 +267,7 @@ def make_fig6():
     ax.set_yticklabels(tasks, fontsize=8.8, color=C_INK, fontweight='bold')
     ax.invert_yaxis()
     ax.set_xticks([0, 1.2, 2.6, 4.8, 7.0, 10.0])
-    ax.set_xticklabels(['11/2026\n(Hiện tại)', '01/2027\n(Chung kết)', 'Q2/2027\n(Hòa vốn)', 'Q4/2027\n(520tr)', '2028\n(2,42 tỷ)', '2029\n(9,03 tỷ)'],
+    ax.set_xticklabels(['11/2026\n(Hiện tại)', '01/2027\n(Chung kết)', 'Q2/2027\n(Hòa vốn)', 'Q4/2027\n(320tr)', '2028\n(1,05 tỷ)', '2029\n(2,80 tỷ)'],
                        fontsize=8.5, color=C_INK)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
