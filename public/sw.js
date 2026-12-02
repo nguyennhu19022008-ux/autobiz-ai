@@ -1,8 +1,8 @@
-const CACHE_NAME = 'vg-laptop-app-v20';
+const CACHE_NAME = 'autobiz-ai-v14';
 const STATIC_ASSETS = [
   '/',
-  '/css/style.css?v=20261112_v20_system_optimization',
-  '/js/app.js?v=20261112_v20_system_optimization',
+  '/css/style.css?v=20261202_v14',
+  '/js/autobiz.js?v=20261202_v14',
   '/manifest.json',
   '/icons/icon.svg'
 ];

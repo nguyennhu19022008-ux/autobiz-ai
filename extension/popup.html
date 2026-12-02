@@ -244,7 +244,7 @@
 
   <div class="header">
     <div class="brand">
-      <div class="brand-mark">AB</div>
+      <img src="icons/icon48.png" alt="AutoBiz AI" style="width:30px; height:30px; border-radius:6px; object-fit:contain;" />
       <div>
         <div class="brand-title">AutoBiz AI Collector</div>
         <div class="brand-sub">Thu thập Đa ngành &amp; Affiliate FinTech</div>
@@ -295,6 +295,7 @@
         <select id="prodChannelInput" class="select">
           <option value="tiktok">TikTok Video</option>
           <option value="facebook">Facebook Fanpage</option>
+          <option value="instagram">Instagram Business</option>
           <option value="zalo">Zalo OA</option>
           <option value="shopee">Shopee Feed</option>
         </select>
@@ -313,12 +314,12 @@
 
     <div class="field-group">
       <label class="label">Mô tả thô / Điểm nổi bật (USP):</label>
-      <textarea id="rawTextInput" class="textarea" placeholder="Nhập thông số chính, chất liệu, ưu đãi để Gemini AI sinh 4 bản nội dung..."></textarea>
+      <textarea id="rawTextInput" class="textarea" placeholder="Nhập thông số chính, chất liệu, ưu đãi để Gemini AI sinh 5 bản nội dung..."></textarea>
     </div>
 
     <div class="actions">
       <button id="btnSaveCatalog" class="btn btn-primary">1. Lưu vào Kho Hàng Đa Ngành</button>
-      <button id="btnGenerateOmni" class="btn btn-accent">2. Sinh 4 Kênh &amp; Rút gọn Link (/r/:code)</button>
+      <button id="btnGenerateOmni" class="btn btn-accent">2. Sinh 5 Kênh &amp; Rút gọn Link (/r/:code)</button>
     </div>
 
     <div id="statusMsg" class="status-msg"></div>
@@ -355,6 +356,19 @@
     </div>
 
     <button id="saveBtn" class="btn btn-primary" style="margin-top:6px;">Lưu Cấu Hình Kết Nối</button>
+
+    <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-hairline);">
+      <div class="label" style="margin-bottom:6px;">Đăng nhập tài khoản AutoBiz (Demo: <code>admin / autobiz2026</code>):</div>
+      <div class="field-group row-2">
+        <input type="text" id="extAuthUser" class="input" placeholder="Tên đăng nhập" autocomplete="username">
+        <input type="password" id="extAuthPass" class="input" placeholder="Mật khẩu" autocomplete="current-password">
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button type="button" id="btnExtLogin" class="btn btn-primary" style="flex:1;">Đăng nhập</button>
+        <button type="button" id="btnExtLogout" class="btn btn-outline" style="width:auto; padding:8px 10px;">Đăng xuất</button>
+      </div>
+      <div id="extAuthStatus" style="margin-top:6px; font-size:11px; color:var(--ink-secondary);"></div>
+    </div>
 
     <div id="connectionStatus" style="margin-top:12px; font-size:11.5px; color:var(--ink-secondary); padding:8px; background:var(--bg-surface); border:1px solid var(--border-hairline); border-radius:4px;">
       Đang kiểm tra kết nối máy chủ...

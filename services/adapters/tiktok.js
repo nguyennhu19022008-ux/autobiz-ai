@@ -2,7 +2,7 @@ const axios = require('axios');
 
 async function dispatchTikTok(postData, settings = {}) {
   const script = postData.channel_contents?.tiktok || postData.finalContent || '';
-  const token = settings.tiktokAccessToken || process.env.TIKTOK_ACCESS_TOKEN;
+  const token = settings.tiktokToken || settings.tiktokAccessToken || process.env.TIKTOK_ACCESS_TOKEN;
 
   if (token && postData.videoUrl) {
     try {

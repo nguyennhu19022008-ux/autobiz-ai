@@ -81,7 +81,7 @@ function listPayoutsForUser(user) {
     const mine = all.filter((p) => {
       const pShop = String(p.shopOwner || '').toLowerCase();
       if (username === 'admin') {
-        return !pShop || pShop === 'admin' || pShop === 'superadmin';
+        return !pShop || pShop === 'admin';
       }
       return pShop === username;
     });
@@ -103,6 +103,9 @@ function listPayoutsForUser(user) {
 function createPayoutRequest(user, { amount, bankCode, accountNumber, accountName, note = '' } = {}) {
   if (!user || !user.username) {
     throw new Error('Vui lòng đăng nhập để gửi yêu cầu rút hoa hồng.');
+  }
+  if (user.role !== 'ctv') {
+    throw new Error('Chỉ tài khoản Cộng tác viên (CTV) mới được tạo yêu cầu rút hoa hồng.');
   }
   const cleanAmount = Math.round(Number(amount) || 0);
   if (cleanAmount < MIN_PAYOUT_AMOUNT) {
@@ -163,9 +166,17 @@ function updatePayoutStatus(id, { status, note } = {}, actorUser) {
   const existing = all[idx];
   const actorName = String(actorUser?.username || '').toLowerCase();
   const pShop = String(existing.shopOwner || '').toLowerCase();
-  if (actorUser?.role !== 'superadmin' && actorName !== 'admin' && pShop !== actorName) {
-    const err = new Error('Bạn chỉ có thể duyệt yêu cầu rút tiền của CTV thuộc Shop của mình.');
-    err.statusCode = 403;
+  if (actorUser?.role !== 'superadmin') {
+    const isAdminOwner = actorName === 'admin' && (!pShop || pShop === 'admin');
+    if (!isAdminOwner && pShop !== actorName) {
+      const err = new Error('Bạn chỉ có thể duyệt yêu cầu rút tiền của CTV thuộc Shop của mình.');
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+  if (existing.status === 'paid' && status !== 'paid') {
+    const err = new Error('Không thể đảo ngược trạng thái của yêu cầu rút tiền đã thanh toán.');
+    err.statusCode = 400;
     throw err;
   }
 

@@ -309,255 +309,6 @@
       text-align: center;
     }
 
-    /* ======================== SLIDE 0 / PAGE 0: MANDATORY VUONGGIA COPYRIGHT ======================== */
-    body.is-page-zero .deck-viewport {
-      height: 100vh;
-    }
-    body.is-page-zero .deck-dock {
-      display: none !important;
-    }
-
-    .slide-zero {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      padding: 0 !important;
-      background-color: #000000 !important;
-      color: #FFFFFF;
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .vg-marquee-bg {
-      position: absolute;
-      inset: -45%;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 26px;
-      transform: rotate(-32deg);
-      pointer-events: none;
-      user-select: none;
-      opacity: 0.16;
-      z-index: 1;
-    }
-
-    .vg-marquee-row {
-      display: flex;
-      white-space: nowrap;
-      font-size: clamp(54px, 6.2vw, 96px);
-      font-weight: 900;
-      letter-spacing: 0.08em;
-      color: #FFFFFF;
-      line-height: 1;
-      animation: vgMarqueeLeft 64s linear infinite;
-    }
-    .vg-marquee-row.rev {
-      animation: vgMarqueeRight 68s linear infinite;
-    }
-
-    @keyframes vgMarqueeLeft {
-      0% { transform: translateX(0%); }
-      100% { transform: translateX(-50%); }
-    }
-    @keyframes vgMarqueeRight {
-      0% { transform: translateX(-50%); }
-      100% { transform: translateX(0%); }
-    }
-
-    .vg-cert-card {
-      position: relative;
-      z-index: 10;
-      width: min(740px, 94vw);
-      background: rgba(0, 0, 0, 0.50);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      border-radius: 14px;
-      padding: 30px 32px 26px 32px;
-      color: #FFFFFF;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
-      transition: opacity 200ms ease, transform 200ms ease;
-    }
-    .vg-cert-card.hidden-panel {
-      display: none;
-    }
-
-    .vg-cert-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 18px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
-      padding-bottom: 16px;
-    }
-
-    .vg-badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      padding: 4px 10px;
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      border-radius: 4px;
-      margin-bottom: 10px;
-      background: rgba(0, 0, 0, 0.30);
-    }
-
-    .vg-title {
-      font-size: clamp(26px, 3vw, 36px);
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .vg-title-box {
-      display: inline-block;
-      background: #FFFFFF;
-      color: #000000;
-      padding: 2px 12px;
-      transform: skewX(-6deg);
-      font-weight: 900;
-    }
-
-    .vg-close-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      background: rgba(0, 0, 0, 0.35);
-      color: #FFFFFF;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .vg-close-btn:hover {
-      background: #FFFFFF;
-      color: #000000;
-    }
-
-    .vg-clause {
-      background: rgba(0, 0, 0, 0.30);
-      backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 8px;
-      padding: 13px 16px;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      line-height: 1.5;
-      margin-bottom: 16px;
-    }
-
-    .vg-contact-grid {
-      display: grid;
-      grid-template-columns: 1.4fr 0.85fr;
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-
-    .vg-contact-box {
-      background: rgba(0, 0, 0, 0.30);
-      backdrop-filter: blur(6px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 8px;
-      padding: 11px 13px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .vg-contact-label {
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: rgba(255, 255, 255, 0.65);
-      margin-bottom: 3px;
-    }
-
-    .vg-contact-val {
-      font-size: 13px;
-      font-weight: 700;
-      color: #FFFFFF;
-      white-space: nowrap;
-    }
-
-    .vg-copy-btn {
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      background: transparent;
-      color: #FFFFFF;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 5px 9px;
-      border-radius: 5px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .vg-copy-btn:hover {
-      background: #FFFFFF;
-      color: #000000;
-    }
-
-    .vg-cta-btn {
-      width: 100%;
-      padding: 14px 20px;
-      background: #FFFFFF;
-      color: #000000;
-      border: 1px solid #FFFFFF;
-      border-radius: 8px;
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
-    .vg-cta-btn:hover {
-      background: #E5E7EB;
-    }
-
-    .vg-floating-bar {
-      position: absolute;
-      bottom: 28px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 12;
-      display: none;
-      gap: 12px;
-    }
-    .vg-floating-bar.visible {
-      display: flex;
-    }
-    .vg-float-btn {
-      padding: 10px 18px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(8px);
-      color: #FFFFFF;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .vg-float-btn.primary {
-      background: #FFFFFF;
-      color: #000000;
-      border-color: #FFFFFF;
-    }
-
     @media (max-width: 1024px) {
       *, *::before, *::after {
         animation: none !important;
@@ -567,77 +318,43 @@
         padding: 20px 24px;
         overflow-y: auto;
       }
+      .slide-body {
+        justify-content: flex-start;
+        overflow: visible;
+      }
       .slide-title { font-size: 28px; }
       .big-stat, .big-stat-ink { font-size: 42px; }
       .editorial-grid-2, .editorial-grid-3, .editorial-grid-4 {
         grid-template-columns: 1fr;
       }
+      .col-pane {
+        padding: 14px 0;
+        border-right: none;
+        border-bottom: 1px solid var(--line-hairline);
+      }
+      .col-pane:last-child {
+        border-bottom: none;
+      }
+      .data-table {
+        display: block;
+        overflow-x: auto;
+        font-size: 14px;
+      }
+      .deck-dock {
+        padding: 0 16px;
+      }
+      .dock-left {
+        font-size: 12px;
+      }
     }
   </style>
 </head>
-<body class="is-page-zero">
+<body>
 
   <main class="deck-viewport">
 
-    <!-- ==================== SLIDE 00: BẢN QUYỀN SỞ HỮU TRÍ TUỆ (DESIGN BY VUONGGIA) ==================== -->
-    <section class="slide slide-zero active" data-index="0">
-      <div class="vg-marquee-bg" aria-hidden="true">
-        <div class="vg-marquee-row">DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp;</div>
-        <div class="vg-marquee-row rev">DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp;</div>
-        <div class="vg-marquee-row">DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp;</div>
-        <div class="vg-marquee-row rev">DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp;</div>
-        <div class="vg-marquee-row">DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp; DESIGN BY VUONGGIA &nbsp;•&nbsp;</div>
-      </div>
-
-      <div id="vgCertCard" class="vg-cert-card">
-        <div class="vg-cert-header">
-          <div>
-            <div class="vg-badge">THUỘC QUYỀN SỞ HỮU CỦA VUONGGIA</div>
-            <div class="vg-title">
-              <span>DESIGN BY</span>
-              <span class="vg-title-box">VUONGGIA</span>
-            </div>
-          </div>
-          <button type="button" id="btnVgCloseCard" class="vg-close-btn" aria-label="Ẩn bảng bản quyền" title="Ẩn bảng thông tin">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          </button>
-        </div>
-
-        <div class="vg-clause">
-          TUYỆT ĐỐI KHÔNG THƯƠNG MẠI, MUA BÁN, SANG NHƯỢNG DƯỚI MỌI HÌNH THỨC SAU KHI ĐÃ SỞ HỮU
-        </div>
-
-        <div class="vg-contact-grid">
-          <div class="vg-contact-box">
-            <div>
-              <div class="vg-contact-label">Email chính thức</div>
-              <div class="vg-contact-val">nguyennhu19022008@gmail.com</div>
-            </div>
-            <button type="button" class="vg-copy-btn" data-copy="nguyennhu19022008@gmail.com">Sao chép</button>
-          </div>
-          <div class="vg-contact-box">
-            <div>
-              <div class="vg-contact-label">Hotline xác thực</div>
-              <div class="vg-contact-val">0876637806</div>
-            </div>
-            <button type="button" class="vg-copy-btn" data-copy="0876637806">Sao chép</button>
-          </div>
-        </div>
-
-        <button type="button" id="btnVgEnterDeck" class="vg-cta-btn">
-          <span>Bắt đầu Bài Thuyết Trình AutoBiz AI (12 Trang)</span>
-          <span>→</span>
-        </button>
-      </div>
-
-      <div id="vgFloatingBar" class="vg-floating-bar">
-        <button type="button" id="btnVgReopenCard" class="vg-float-btn">Mở lại chứng nhận bản quyền</button>
-        <button type="button" id="btnVgFloatNext" class="vg-float-btn primary">Vào nội dung chính →</button>
-      </div>
-    </section>
-
     <!-- ==================== SLIDE 01: TRANG BÌA DỰ ÁN ==================== -->
-    <section class="slide" data-index="1">
+    <section class="slide active" data-index="1">
       <div class="slide-top">
         <span class="slide-kicker">SỞ GIÁO DỤC VÀ ĐÀO TẠO TP. HỒ CHÍ MINH — KẾ HOẠCH SỐ 11677/KH-SGDĐT</span>
         <span class="slide-meta">LĨNH VỰC DỰ THI: LV03 (DỊCH VỤ, TÀI CHÍNH, NGÂN HÀNG)</span>
@@ -783,7 +500,7 @@
                 <tr>
                   <td><strong>Khác văn phong MXH</strong></td>
                   <td><strong>70%</strong> (3.657 mẫu)</td>
-                  <td>- Xây dựng AI Copywriter sinh đồng thời 4 văn phong: FB, TikTok, Zalo, Shopee</td>
+                  <td>- Xây dựng AI Copywriter sinh đồng thời 5 văn phong: FB, IG, TikTok, Zalo, Shopee</td>
                 </tr>
                 <tr>
                   <td><strong>Bí ý tưởng / Quên giờ</strong></td>
@@ -1024,7 +741,7 @@
             <div style="font-size:22px; font-weight:700; color:var(--ink-black); margin-bottom:12px;">1. Ba Gói Dịch vụ Phần mềm (SaaS Tiers)</div>
             <ul class="dash-list">
               <li><strong>Gói Starter (0đ – Phễu Học đường)</strong>: Dành cho Học sinh – Sinh viên làm CTV Affiliate 0 đồng vốn; giới hạn 5 bài AI/ngày, chia sẻ 1,5% trên hoa hồng phát sinh.</li>
-              <li><strong>Gói Pro Seller (199.000đ/tháng — Trọng tâm)</strong>: Khớp với 54% (2.823) người bán trong khảo sát; không giới hạn AI 4 kênh, quản lý 300 sản phẩm, Shortlink <code>/r/:code</code> riêng.</li>
+              <li><strong>Gói Pro Seller (199.000đ/tháng — Trọng tâm)</strong>: Khớp với 54% (2.823) người bán trong khảo sát; không giới hạn AI 5 kênh, quản lý 300 sản phẩm, Shortlink <code>/r/:code</code> riêng.</li>
               <li><strong>Gói Team / SMEs (499.000đ/tháng)</strong>: Khớp với 16% (850) chủ shop quy mô vừa; phân quyền đa tài khoản CTV, kết nối API đẩy hàng tự động.</li>
             </ul>
           </div>
@@ -1151,58 +868,24 @@
       <script>
     (function () {
       const slides = Array.from(document.querySelectorAll('.slide'));
-      const totalContent = slides.length - 1; // Slide 0 is Copyright Page 0
+      const totalSlides = slides.length;
       const indicator = document.getElementById('slideIndicator');
       const btnPrev = document.getElementById('btnPrev');
       const btnNext = document.getElementById('btnNext');
       const btnFullscreen = document.getElementById('btnFullscreen');
-      const vgCertCard = document.getElementById('vgCertCard');
-      const vgFloatingBar = document.getElementById('vgFloatingBar');
-      const btnVgCloseCard = document.getElementById('btnVgCloseCard');
-      const btnVgReopenCard = document.getElementById('btnVgReopenCard');
-      const btnVgEnterDeck = document.getElementById('btnVgEnterDeck');
-      const btnVgFloatNext = document.getElementById('btnVgFloatNext');
       let current = 0;
 
       function showSlide(index) {
         if (index < 0) index = 0;
-        if (index >= slides.length) index = slides.length - 1;
+        if (index >= totalSlides) index = totalSlides - 1;
         current = index;
-        document.body.classList.toggle('is-page-zero', current === 0);
         slides.forEach((s, idx) => {
           s.classList.toggle('active', idx === current);
         });
-        if (current > 0) {
-          const num = String(current).padStart(2, '0');
-          const tot = String(totalContent).padStart(2, '0');
-          indicator.textContent = `${num} / ${tot}`;
-        }
+        const num = String(current + 1).padStart(2, '0');
+        const tot = String(totalSlides).padStart(2, '0');
+        indicator.textContent = `${num} / ${tot}`;
       }
-
-      if (btnVgCloseCard) {
-        btnVgCloseCard.addEventListener('click', () => {
-          if (vgCertCard) vgCertCard.classList.add('hidden-panel');
-          if (vgFloatingBar) vgFloatingBar.classList.add('visible');
-        });
-      }
-      if (btnVgReopenCard) {
-        btnVgReopenCard.addEventListener('click', () => {
-          if (vgCertCard) vgCertCard.classList.remove('hidden-panel');
-          if (vgFloatingBar) vgFloatingBar.classList.remove('visible');
-        });
-      }
-      if (btnVgEnterDeck) btnVgEnterDeck.addEventListener('click', () => showSlide(1));
-      if (btnVgFloatNext) btnVgFloatNext.addEventListener('click', () => showSlide(1));
-
-      document.querySelectorAll('.vg-copy-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const txt = btn.getAttribute('data-copy') || '';
-          if (navigator.clipboard && txt) navigator.clipboard.writeText(txt).catch(() => {});
-          const orig = btn.textContent;
-          btn.textContent = 'Đã chép';
-          setTimeout(() => { btn.textContent = orig; }, 1600);
-        });
-      });
 
       btnPrev.addEventListener('click', () => showSlide(current - 1));
       btnNext.addEventListener('click', () => showSlide(current + 1));
@@ -1215,7 +898,7 @@
       });
 
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || (e.key === 'Enter' && current === 0)) {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
           e.preventDefault();
           showSlide(current + 1);
         } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {

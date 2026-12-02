@@ -30,7 +30,7 @@ async function dispatchFacebook(postData, settings = {}) {
     channel: 'facebook',
     status: 'published',
     mode: 'live_api',
-    postId: res?.id || res?.post_id || null,
+    postId: res?.postId || res?.id || res?.post_id || null,
     message: 'Đã xuất bản thành công lên Facebook Fanpage!'
   };
 }

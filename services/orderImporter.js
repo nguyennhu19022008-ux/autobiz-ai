@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const ExcelJS = require('exceljs');
 const affiliateService = require('./affiliate');
 
@@ -88,8 +89,18 @@ function pickField(row, keys) {
 }
 
 function parseNumericAmount(val) {
-  if (!val) return 0;
-  const cleaned = String(val).replace(/[^\d.-]/g, '');
+  if (val === undefined || val === null || val === '') return 0;
+  let str = String(val).trim().replace(/\s+/g, '').replace(/[₫đvnđ]/gi, '');
+  if (!str) return 0;
+  // Vietnamese thousand separators like "1.500.000" or "1.500"
+  if (/^\d{1,3}(\.\d{3})+$/.test(str)) {
+    str = str.replace(/\./g, '');
+  } else if (/^\d{1,3}(,\d{3})+$/.test(str)) {
+    str = str.replace(/,/g, '');
+  } else {
+    str = str.replace(/,/g, '');
+  }
+  const cleaned = str.replace(/[^\d.-]/g, '');
   const num = Number(cleaned);
   return Number.isFinite(num) ? Math.max(0, Math.round(num)) : 0;
 }
@@ -120,12 +131,14 @@ async function importOrdersFromBuffer(buffer, filename = 'orders.csv', { source 
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const orderId = pickField(row, ['orderid', 'madonhang', 'madon', 'ordersn', 'iddon', 'id']) || `IMP-${Date.now()}-${i + 1}`;
+    const explicitOrderId = pickField(row, ['orderid', 'madonhang', 'madon', 'ordersn', 'iddon', 'id']);
     const shortCode = pickField(row, ['shortcode', 'malinh', 'malink', 'code', 'linkcode']);
     const subId = pickField(row, ['subid', 'subid1', 'utmterm', 'mactv', 'ctv', 'affiliatesubid']);
     const orderAmount = parseNumericAmount(pickField(row, ['orderamount', 'giatridonhang', 'giatridon', 'thanhtien', 'gmv', 'amount', 'total', 'doanhthu']));
     const quantity = Math.max(1, parseNumericAmount(pickField(row, ['quantity', 'soluong', 'qty'])) || 1);
     const status = normalizeStatus(pickField(row, ['status', 'trangthai', 'orderstatus', 'trangthaidon']));
+    const rowHash = crypto.createHash('sha256').update(JSON.stringify({ i, shortCode, subId, orderAmount, quantity, status })).digest('hex').slice(0, 12).toUpperCase();
+    const orderId = explicitOrderId || `IMP-${rowHash}`;
 
     const res = affiliateService.processOrderWebhook({
       orderId,

@@ -479,10 +479,9 @@
             const res = await fetch('/api/demo/clear', { method: 'POST' });
             const data = await res.json();
             if (data.success) {
-              if (typeof showToast === 'function') showToast(data.message || 'Đã làm sạch dữ liệu mẫu!', 'info');
+              if (typeof showToast === 'function') showToast(data.message || 'Đã làm sạch dữ liệu mẫu!');
               await loadAnalyticsSummary();
               if (typeof loadCatalogProducts === 'function') await loadCatalogProducts();
-              if (typeof loadAffiliateLinks === 'function') await loadAffiliateLinks();
             }
           } catch (err) {
             console.error('[Demo Clear Error]', err);
@@ -601,13 +600,13 @@
           <td class="tabular-nums text-emerald" style="font-weight: 600;">${formatCurrency(comm)}</td>
           <td>
             <div style="display: flex; gap: 6px;">
-              <button class="btn btn-secondary btn-sm" onclick="window.AutoBiz.openShortlink('${code}')" title="Mở đường link để kiểm tra click thực tế">
-                Mở /r/${code}
+              <button type="button" class="btn btn-secondary btn-sm" data-action="open-shortlink" data-code="${escapeHtml(code)}" title="Mở đường link để kiểm tra click thực tế">
+                Mở /r/${escapeHtml(code)}
               </button>
-              ${state.authUser?.role === 'ctv' ? '' : `<button class="btn btn-primary btn-sm admin-only" onclick="window.AutoBiz.recordOrder('${code}', ${price})" title="Ghi nhận 1 đơn hàng chốt thành công">
+              ${state.authUser?.role === 'ctv' ? '' : `<button type="button" class="btn btn-primary btn-sm admin-only" data-action="record-order" data-code="${escapeHtml(code)}" data-price="${price}" title="Ghi nhận 1 đơn hàng chốt thành công">
                 + Chốt đơn
               </button>`}
-              <button class="btn btn-secondary btn-sm" onclick="window.AutoBiz.copyLink('/r/${code}')" title="Sao chép link rút gọn">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="copy-link" data-code="${escapeHtml(code)}" title="Sao chép link rút gọn">
                 Sao chép
               </button>
             </div>
@@ -1009,6 +1008,8 @@
     const editor = $('#studioEditor');
     const skuInput = $('#studioSku');
     const priceInput = $('#studioPrice');
+    const rawInput = $('#studioRawText');
+    const btnAdd = $('#btnAddToQueue');
 
     const content = editor ? editor.value.trim() : '';
     if (!content) {
@@ -1016,13 +1017,20 @@
       return;
     }
 
+    const firstRawLine = rawInput ? (rawInput.value.split('\n').map((l) => l.trim()).find(Boolean) || '') : '';
     const payload = {
       machineCode: (skuInput && skuInput.value.trim()) || 'AUTOBIZ',
-      machineName: 'Sản phẩm Studio',
+      machineName: (firstRawLine || 'Sản phẩm Studio').slice(0, 60),
       content,
       price: (priceInput && priceInput.value.trim()) || '',
       publishImmediately: false
     };
+
+    const origText = btnAdd ? btnAdd.innerHTML : '';
+    if (btnAdd) {
+      btnAdd.disabled = true;
+      btnAdd.innerHTML = '<span>Đang lưu...</span>';
+    }
 
     try {
       const res = await fetch('/api/posts', {
@@ -1034,8 +1042,14 @@
       if (!res.ok) throw new Error(data.error || 'Không thể đưa vào hàng đợi.');
 
       showToast('Đã đưa bài viết vào Hàng đợi lên lịch thành công!');
+      await loadQueuePosts();
     } catch (err) {
       showToast(err.message, true);
+    } finally {
+      if (btnAdd) {
+        btnAdd.disabled = false;
+        btnAdd.innerHTML = origText;
+      }
     }
   }
 
@@ -1104,10 +1118,10 @@
           </td>
           <td>
             <div style="display: flex; gap: 6px;">
-              <button class="btn btn-primary btn-sm" onclick="window.AutoBiz.loadProductToStudio('${p.id}')">
+              <button type="button" class="btn btn-primary btn-sm" data-action="load-to-studio" data-id="${escapeHtml(p.id)}">
                 Nạp vào Studio
               </button>
-              ${(state.authUser?.role !== 'ctv' || state.authUser?.persona === 'independent_affiliate') ? `<button class="btn btn-secondary btn-sm" onclick="window.AutoBiz.deleteProduct('${p.id}')" title="Xóa">
+              ${(state.authUser?.role !== 'ctv' || state.authUser?.persona === 'independent_affiliate') ? `<button type="button" class="btn btn-secondary btn-sm" data-action="delete-product" data-id="${escapeHtml(p.id)}" title="Xóa">
                 ✕
               </button>` : ''}
             </div>
@@ -1184,6 +1198,10 @@
     const form = $('#formAddProduct');
     if (!form) return;
 
+    const imagesList = form.images
+      ? form.images.value.split('\n').map((s) => s.trim()).filter((u) => /^https?:\/\//i.test(u))
+      : [];
+
     const payload = {
       sku: form.sku.value.trim(),
       name: form.name.value.trim(),
@@ -1191,7 +1209,8 @@
       price_retail: Number(form.price_retail.value) || 0,
       commission_rate: Number(form.commission_rate.value) || 10,
       affiliate_base_url: form.affiliate_base_url.value.trim(),
-      specs: form.specs.value.trim()
+      specs: form.specs.value.trim(),
+      images: imagesList
     };
 
     if (!payload.name) {
@@ -1252,7 +1271,7 @@
     }
 
     if (posts.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 28px;">Hàng đợi đang trống. Bạn có thể tạo bài mới từ Studio Đa Kênh.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 28px;">Hàng đợi đang trống. Bạn có thể tạo bài mới từ Studio Đa Kênh.</td></tr>`;
       return;
     }
 
@@ -1263,14 +1282,17 @@
         statusTag = '<span class="tag tag-posted">Đã phát</span>';
       } else if (p.status === 'failed') {
         statusTag = '<span class="tag tag-failed">Thất bại</span>';
+      } else if (p.status === 'pending_media') {
+        statusTag = '<span class="tag tag-pending">Chờ bổ sung ảnh</span>';
       }
 
       const scheduledTimeStr = formatDateTime(p.scheduled_time || p.scheduledTime);
       const excerpt = (p.content || '').slice(0, 90).replace(/\n/g, ' ');
+      const shortId = p.id ? String(p.id).slice(-6) : '';
 
       html += `
         <tr>
-          <td><span class="shortcode-badge">${escapeHtml(p.machineCode || p.id.slice(-6))}</span></td>
+          <td><span class="shortcode-badge">${escapeHtml(p.machineCode || shortId)}</span></td>
           <td style="max-width: 320px;">
             <div style="font-size: 13px; color: var(--text-main); font-weight: 500;">${escapeHtml(p.machineName || 'Bài viết đa kênh')}</div>
             <div style="font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(p.content || '')}">
@@ -1282,15 +1304,15 @@
           <td>
             <div style="display: flex; gap: 6px;">
               ${p.status !== 'posted' ? `
-                <button class="btn btn-primary btn-sm" onclick="window.AutoBiz.publishPostNow('${p.id}')">
+                <button type="button" class="btn btn-primary btn-sm" data-action="publish-post" data-id="${escapeHtml(p.id)}">
                   Đăng ngay
                 </button>
               ` : `
-                <button class="btn btn-secondary btn-sm" disabled style="opacity: 0.5;">
+                <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.5;">
                   Hoàn thành
                 </button>
               `}
-              <button class="btn btn-secondary btn-sm" onclick="window.AutoBiz.deletePost('${p.id}')" title="Xóa">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="delete-post" data-id="${escapeHtml(p.id)}" title="Xóa">
                 ✕
               </button>
             </div>
@@ -1423,7 +1445,7 @@
       if (form.shopeePartnerKey) form.shopeePartnerKey.value = data.shopeePartnerKey || '';
       if (form.telegramBotToken) form.telegramBotToken.value = data.telegramBotToken || '';
       if (form.telegramChatId) form.telegramChatId.value = data.telegramChatId || '';
-      if (form.webhookSecret) form.webhookSecret.value = data.webhookSecret || 'autobiz_wh_secret_2026';
+      if (form.webhookSecret) form.webhookSecret.value = data.webhookSecret || '';
       const webhookUrlInput = $('#settingWebhookUrl');
       if (webhookUrlInput) webhookUrlInput.value = `${window.location.origin}/api/webhooks/order`;
       if (data.enabledChannels) {
@@ -1471,7 +1493,7 @@
       shopeePartnerKey: form.shopeePartnerKey ? form.shopeePartnerKey.value.trim() : '',
       telegramBotToken: form.telegramBotToken ? form.telegramBotToken.value.trim() : '',
       telegramChatId: form.telegramChatId ? form.telegramChatId.value.trim() : '',
-      webhookSecret: form.webhookSecret ? form.webhookSecret.value.trim() : 'autobiz_wh_secret_2026',
+      webhookSecret: form.webhookSecret ? form.webhookSecret.value.trim() : '',
       enabledChannels
     };
 
@@ -1509,10 +1531,27 @@
   async function loadAuthState() {
     try {
       const res = await fetch('/api/auth/me');
-      const data = await res.json();
-      if (data.success && data.user) {
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.user) {
         state.authUser = data.user;
+        sessionStorage.setItem('autobiz_logged_in', '1');
         applyRolePermissions(data.user);
+        if (['/app', '/dashboard', '/cockpit'].includes(window.location.pathname)) {
+          hideLandingPage();
+          const modal = $('#modalAuthRole');
+          if (modal) modal.classList.remove('open');
+        }
+      } else {
+        state.authUser = null;
+        sessionStorage.removeItem('autobiz_logged_in');
+        const isJoinOrAdmin = /^\/join\/[a-zA-Z0-9_.-]+/.test(window.location.pathname) || ['/admin', '/admin/'].includes(window.location.pathname);
+        if (!isJoinOrAdmin) {
+          showLandingPage();
+          if (['/app', '/dashboard', '/cockpit'].includes(window.location.pathname)) {
+            const modal = $('#modalAuthRole');
+            if (modal) modal.classList.add('open');
+          }
+        }
       }
     } catch (err) {
       console.error('[Auth State Error]', err);
@@ -1520,7 +1559,7 @@
   }
 
   function applyRolePermissions(user) {
-    const role = user?.role || 'superadmin';
+    const role = user?.role || 'ctv';
     const isCtv = role === 'ctv';
     const isSuperAdmin = role === 'superadmin';
     const isIndependentAffiliate = user?.persona === 'independent_affiliate' || (isCtv && user?.hasAffiliates === false);
@@ -1671,6 +1710,9 @@
     }
     sessionStorage.removeItem('autobiz_logged_in');
     state.authUser = null;
+    try {
+      window.postMessage({ action: 'AUTOBIZ_CLEAR_TOKEN' }, window.location.origin);
+    } catch (_) {}
     const uInput = $('#authUsername');
     const pInput = $('#authPassword');
     if (uInput) uInput.value = '';
@@ -1692,6 +1734,11 @@
       }
       state.authUser = data.user;
       sessionStorage.setItem('autobiz_logged_in', '1');
+      if (data.token) {
+        try {
+          window.postMessage({ action: 'AUTOBIZ_SYNC_TOKEN', token: data.token, user: data.user }, window.location.origin);
+        } catch (_) {}
+      }
       applyRolePermissions(data.user);
       hideLandingPage();
       const modal = $('#modalAuthRole');
@@ -1716,13 +1763,15 @@
         throw new Error(data.error || 'Đăng ký tài khoản thất bại.');
       }
       state.authUser = data.user;
+      if (data.token) {
+        try {
+          window.postMessage({ action: 'AUTOBIZ_SYNC_TOKEN', token: data.token, user: data.user }, window.location.origin);
+        } catch (_) {}
+      }
       const modalAuth = $('#modalAuthRole');
       if (modalAuth) modalAuth.classList.remove('open');
 
       showToast(data.message || 'Đăng ký thành công!');
-      // Prompt 2-Stream Onboarding survey immediately
-      const modalOnboard = $('#modalOnboarding');
-      if (modalOnboard) modalOnboard.classList.add('open');
       applyRolePermissions(data.user);
     } catch (err) {
       showToast(err.message, true);
@@ -1741,8 +1790,6 @@
         throw new Error(data.error || 'Không thể thiết lập hồ sơ.');
       }
       state.authUser = data.user;
-      const modalOnboard = $('#modalOnboarding');
-      if (modalOnboard) modalOnboard.classList.remove('open');
 
       showToast(data.message || 'Đã thiết lập không gian làm việc thành công!');
       applyRolePermissions(data.user);
@@ -1812,9 +1859,9 @@
               <td>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   ${p.status === 'pending' ? `
-                    <button type="button" class="btn btn-primary btn-sm" onclick="window.AutoBiz.openVietQrModal('${p.id}', '${safeQr}', '${safeInfo}')">Xem VietQR</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="window.AutoBiz.processPayoutStatus('${p.id}', 'paid')">Duyệt</button>
-                    <button type="button" class="btn btn-danger-ghost btn-sm" onclick="window.AutoBiz.processPayoutStatus('${p.id}', 'rejected')">Từ chối</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-vietqr" data-id="${escapeHtml(p.id)}" data-qr="${escapeHtml(safeQr)}" data-info="${escapeHtml(safeInfo)}">Xem VietQR</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-action="approve-payout" data-id="${escapeHtml(p.id)}">Duyệt</button>
+                    <button type="button" class="btn btn-danger-ghost btn-sm" data-action="reject-payout" data-id="${escapeHtml(p.id)}">Từ chối</button>
                   ` : `<span style="font-size:12px;color:var(--text-muted);">${p.processedAt ? formatDateTime(p.processedAt) : '--'}</span>`}
                 </div>
               </td>
@@ -1941,6 +1988,11 @@
       }
 
       sessionStorage.setItem('autobiz_logged_in', '1');
+      if (regJson.token) {
+        try {
+          window.postMessage({ action: 'AUTOBIZ_SYNC_TOKEN', token: regJson.token, user: state.authUser }, window.location.origin);
+        } catch (_) {}
+      }
       closeRegisterSurvey();
       hideLandingPage();
       applyRolePermissions(state.authUser);
@@ -1991,7 +2043,7 @@
     btn.innerHTML = '<span>Đang gửi Webhook...</span>';
     try {
       const secretInput = $('#settingWebhookSecret');
-      const secret = secretInput ? secretInput.value.trim() : 'autobiz_wh_secret_2026';
+      const secret = secretInput ? secretInput.value.trim() : '';
       const orderId = `WH-${Date.now().toString().slice(-6)}`;
       const res = await fetch('/api/webhooks/order', {
         method: 'POST',
@@ -2059,7 +2111,7 @@
       tbody.innerHTML = users.map((u) => {
         const isActive = u.active !== false;
         const roleSelect = isSuperAdmin
-          ? `<select class="form-select" style="padding:4px 8px; font-size:12px;" onchange="window.AutoBiz.changeUserRole('${escapeHtml(u.username)}', this.value)">
+          ? `<select class="form-select" style="padding:4px 8px; font-size:12px;" data-action="change-user-role" data-username="${escapeHtml(u.username)}">
               <option value="ctv" ${u.role === 'ctv' ? 'selected' : ''}>Cộng tác viên (CTV)</option>
               <option value="shop_owner" ${u.role === 'shop_owner' ? 'selected' : ''}>Chủ shop</option>
               <option value="superadmin" ${u.role === 'superadmin' ? 'selected' : ''}>Admin Tổng</option>
@@ -2078,10 +2130,10 @@
           <td>${statusBadge}</td>
           <td>
             <div style="display:flex; gap:6px;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="window.AutoBiz.toggleUserActive('${escapeHtml(u.username)}', ${!isActive})">
+              <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-user-active" data-username="${escapeHtml(u.username)}" data-next-active="${!isActive}">
                 ${isActive ? 'Khóa' : 'Mở'}
               </button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="window.AutoBiz.deleteUserAccount('${escapeHtml(u.username)}')">
+              <button type="button" class="btn btn-danger btn-sm" data-action="delete-user" data-username="${escapeHtml(u.username)}">
                 Xóa
               </button>
             </div>
@@ -2114,7 +2166,6 @@
       if (!res.ok || !data.success) throw new Error(data.error || 'Không thể tạo tài khoản.');
       showToast(data.message || 'Đã tạo & cấp quyền thành công!');
       form.reset();
-      if (form.password) form.password.value = '123456';
       await loadUsersTable();
     } catch (err) {
       showToast(err.message, true);
@@ -2273,7 +2324,76 @@
 
     // Refresh Queue
     const btnRefreshQueue = $('#btnRefreshQueue');
-    if (btnRefreshQueue) btnRefreshQueue.addEventListener('click', loadQueuePosts);
+    if (btnRefreshQueue) btnRefreshQueue.addEventListener('click', () => loadQueuePosts(true));
+
+    // Delegated table action listeners (eliminating inline onclick/onchange)
+    const topLinksBody = $('#topLinksTableBody');
+    if (topLinksBody) {
+      topLinksBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const code = btn.dataset.code || '';
+        if (action === 'open-shortlink') openShortlink(code);
+        else if (action === 'record-order') recordOrder(code, Number(btn.dataset.price) || 0);
+        else if (action === 'copy-link') copyLink(`/r/${code}`);
+      });
+    }
+
+    const catalogBody = $('#catalogTableBody');
+    if (catalogBody) {
+      catalogBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id || '';
+        if (btn.dataset.action === 'load-to-studio') loadProductToStudio(id);
+        else if (btn.dataset.action === 'delete-product') deleteProduct(id);
+      });
+    }
+
+    const queueBody = $('#queueTableBody');
+    if (queueBody) {
+      queueBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id || '';
+        if (btn.dataset.action === 'publish-post') publishPostNow(id);
+        else if (btn.dataset.action === 'delete-post') deletePost(id);
+      });
+    }
+
+    const shopPayoutBody = $('#shopPayoutTableBody');
+    if (shopPayoutBody) {
+      shopPayoutBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id || '';
+        if (action === 'open-vietqr') openVietQrModal(id, btn.dataset.qr || '', btn.dataset.info || '');
+        else if (action === 'approve-payout') processPayoutStatus(id, 'paid');
+        else if (action === 'reject-payout') processPayoutStatus(id, 'rejected');
+      });
+    }
+
+    const usersBody = $('#usersTableBody');
+    if (usersBody) {
+      usersBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const username = btn.dataset.username || '';
+        if (btn.dataset.action === 'toggle-user-active') {
+          toggleUserActive(username, btn.dataset.nextActive === 'true');
+        } else if (btn.dataset.action === 'delete-user') {
+          deleteUserAccount(username);
+        }
+      });
+      usersBody.addEventListener('change', (e) => {
+        const sel = e.target.closest('select[data-action="change-user-role"]');
+        if (sel) {
+          changeUserRole(sel.dataset.username || '', sel.value);
+        }
+      });
+    }
 
     // Listen for live sync events from AutoBiz AI Collector Chrome Extension (v2.0)
     window.addEventListener('message', (event) => {
@@ -2285,14 +2405,11 @@
       }
     });
 
-    // Auth & Role Switcher Modal bindings
+    // Auth Modal bindings (Demo & Registered Username/Password Login Only)
     const modalAuthRole = $('#modalAuthRole');
     const btnOpenAuthModal = $('#btnOpenAuthModal');
     const btnCloseAuthModal = $('#btnCloseAuthModal');
     const btnCancelAuthModal = $('#btnCancelAuthModal');
-    const btnQuickSuperAdmin = $('#btnQuickSuperAdmin');
-    const btnQuickAdmin = $('#btnQuickAdmin');
-    const btnQuickCtvMinh = $('#btnQuickCtvMinh');
     const formAuthLogin = $('#formAuthLogin');
 
     if (btnOpenAuthModal && modalAuthRole) {
@@ -2304,21 +2421,12 @@
     if (btnCancelAuthModal && modalAuthRole) {
       btnCancelAuthModal.addEventListener('click', () => modalAuthRole.classList.remove('open'));
     }
-    if (btnQuickSuperAdmin) {
-      btnQuickSuperAdmin.addEventListener('click', () => loginWithPayload({ quickRole: 'superadmin' }));
-    }
-    if (btnQuickAdmin) {
-      btnQuickAdmin.addEventListener('click', () => loginWithPayload({ quickRole: 'shop_owner' }));
-    }
 
     // 3-Tier User Management UI bindings
     const formCreateUser = $('#formCreateUser');
     if (formCreateUser) formCreateUser.addEventListener('submit', handleCreateUser);
     const btnRefreshUsers = $('#btnRefreshUsers');
-    if (btnRefreshUsers) btnRefreshUsers.addEventListener('click', loadUsersTable);
-    if (btnQuickCtvMinh) {
-      btnQuickCtvMinh.addEventListener('click', () => loginWithPayload({ quickRole: 'ctv', subId: 'ctv01_minh' }));
-    }
+    if (btnRefreshUsers) btnRefreshUsers.addEventListener('click', () => loadUsersTable(true));
     if (formAuthLogin) {
       formAuthLogin.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -2326,27 +2434,6 @@
           username: $('#authUsername')?.value || '',
           password: $('#authPassword')?.value || ''
         });
-      });
-    }
-
-    // Auth Tabs & Register Form bindings
-    const tabAuthLoginBtn = $('#tabAuthLoginBtn');
-    const tabAuthRegisterBtn = $('#tabAuthRegisterBtn');
-    const panelAuthLogin = $('#panelAuthLogin');
-    const panelAuthRegister = $('#panelAuthRegister');
-
-    if (tabAuthLoginBtn && tabAuthRegisterBtn && panelAuthLogin && panelAuthRegister) {
-      tabAuthLoginBtn.addEventListener('click', () => {
-        tabAuthLoginBtn.className = 'btn btn-sm btn-primary';
-        tabAuthRegisterBtn.className = 'btn btn-sm btn-secondary';
-        panelAuthLogin.style.display = 'block';
-        panelAuthRegister.style.display = 'none';
-      });
-      tabAuthRegisterBtn.addEventListener('click', () => {
-        tabAuthRegisterBtn.className = 'btn btn-sm btn-primary';
-        tabAuthLoginBtn.className = 'btn btn-sm btn-secondary';
-        panelAuthRegister.style.display = 'block';
-        panelAuthLogin.style.display = 'none';
       });
     }
 
@@ -2448,6 +2535,40 @@
       });
     }
 
+    // Quyền được lãng quên (Nghị định 13/2023/NĐ-CP) — Xóa vĩnh viễn tài khoản
+    const formDeleteAccount = $('#formDeleteAccount');
+    if (formDeleteAccount) {
+      formDeleteAccount.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const password = $('#deleteAccountPassword')?.value || '';
+        if (!password) {
+          showToast('Vui lòng nhập mật khẩu để xác nhận xóa tài khoản.', true);
+          return;
+        }
+        if (!confirm('Xác nhận xóa vĩnh viễn tài khoản và toàn bộ dữ liệu cá nhân khỏi AutoBiz AI?')) return;
+        try {
+          const res = await fetch('/api/auth/me', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error || 'Không thể xóa tài khoản.');
+          if ($('#deleteAccountPassword')) $('#deleteAccountPassword').value = '';
+          if (modalProfile) modalProfile.classList.remove('open');
+          sessionStorage.removeItem('autobiz_logged_in');
+          state.authUser = null;
+          try {
+            window.postMessage({ action: 'AUTOBIZ_CLEAR_TOKEN' }, window.location.origin);
+          } catch (_) {}
+          showLandingPage();
+          showToast(data.message || 'Đã xóa vĩnh viễn tài khoản theo Nghị định 13.');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+
     // Bio Link Copy, Shop Invite Link Copy, URL Extractor & VietQR Payout bindings
     const btnCopyBioLink = $('#btnCopyBioLink');
     if (btnCopyBioLink) {
@@ -2465,6 +2586,19 @@
         const val = $('#shopInviteLinkInput')?.value || `${window.location.origin}/join/${state.authUser?.username || 'admin'}`;
         navigator.clipboard?.writeText(val);
         showToast('Đã sao chép Link Mời CTV!');
+      });
+    }
+
+    const btnCopyStudioShortlink = $('#btnCopyStudioShortlink');
+    if (btnCopyStudioShortlink) {
+      btnCopyStudioShortlink.addEventListener('click', () => {
+        const raw = $('#studioGeneratedLinkText')?.textContent || '';
+        const parts = raw.split('/r/');
+        if (parts.length > 1 && parts[1].trim()) {
+          copyLink(`/r/${parts[1].trim()}`);
+        } else if (raw.trim()) {
+          copyLink(raw.trim());
+        }
       });
     }
 
@@ -2748,8 +2882,8 @@
     if (btnLandingBottomRegister) btnLandingBottomRegister.addEventListener('click', openRegisterSurvey);
     if (btnBypassToWorkspace) {
       btnBypassToWorkspace.addEventListener('click', () => {
-        hideLandingPage();
-        showToast('Đang ở chế độ xem nhanh Workspace dành cho Ban Giám khảo.');
+        openLoginFromLanding();
+        showToast('Vui lòng đăng nhập bằng tài khoản Demo (admin / autobiz2026 hoặc ctv01_minh / ctv2026).');
       });
     }
     if (btnBackToLanding) {
@@ -2804,6 +2938,11 @@
             if (!res.ok || !data.success) throw new Error(data.error || 'Đăng ký CTV thất bại.');
             state.authUser = data.user;
             sessionStorage.setItem('autobiz_logged_in', '1');
+            if (data.token) {
+              try {
+                window.postMessage({ action: 'AUTOBIZ_SYNC_TOKEN', token: data.token, user: data.user }, window.location.origin);
+              } catch (_) {}
+            }
             activeInviteShopCode = null;
             closeRegisterSurvey();
             hideLandingPage();
@@ -2894,7 +3033,7 @@
     // Default Landing Display, CTV Invite (/join/:shopCode) & Hidden Admin Portal (/admin)
     const joinMatch = window.location.pathname.match(/^\/join\/([a-zA-Z0-9_.-]+)/);
     const isAdminPath = ['/admin', '/admin/'].includes(window.location.pathname) || window.location.search.includes('role=admin');
-    const isExplicitAppPath = ['/app', '/dashboard', '/cockpit'].includes(window.location.pathname) || window.location.search.includes('mode=demo');
+    const isExplicitAppPath = ['/app', '/dashboard', '/cockpit'].includes(window.location.pathname);
     const hasActiveLoginSession = sessionStorage.getItem('autobiz_logged_in') === '1';
 
     if (joinMatch && joinMatch[1]) {
@@ -2914,21 +3053,23 @@
         modal.classList.add('open');
         const modalTitle = modal.querySelector('.modal-title');
         if (modalTitle) modalTitle.textContent = 'Cổng Đăng Nhập Quản Trị Viên (Admin Portal)';
-        const isLocalDev = ['localhost', '127.0.0.1'].includes(window.location.hostname);
         const uInput = $('#authUsername');
         const pInput = $('#authPassword');
         if (uInput) {
-          uInput.value = 'superadmin';
+          uInput.value = '';
+          uInput.focus();
         }
         if (pInput) {
-          // Bảo mật Production: Không điền sẵn mật khẩu Admin trên môi trường công khai
-          pInput.value = isLocalDev ? 'superadmin2026' : '';
-          pInput.focus();
+          pInput.value = '';
         }
-        showToast('Truy cập Cổng Quản Trị Viên qua /admin. Vui lòng nhập mật khẩu Admin.');
+        showToast('Truy cập Cổng Quản Trị Viên qua /admin. Vui lòng đăng nhập bằng tài khoản Quản trị hoặc Demo.');
       }
-    } else if (isExplicitAppPath || hasActiveLoginSession) {
+    } else if (hasActiveLoginSession) {
       hideLandingPage();
+    } else if (isExplicitAppPath) {
+      showLandingPage();
+      openLoginFromLanding();
+      showToast('Vui lòng đăng nhập bằng tài khoản Demo (admin / autobiz2026 hoặc ctv01_minh / ctv2026).');
     } else {
       showLandingPage();
     }
@@ -2937,6 +3078,10 @@
     initStudio();
     loadAuthState();
     switchView('analytics');
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   });
 
 })();

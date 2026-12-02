@@ -1,7 +1,7 @@
 /**
  * AUTOBIZ AI COLLECTOR v2.0 — POPUP CONTROLLER (popup.js)
  * Hỗ trợ thu thập sản phẩm 5 ngành hàng, đẩy vào Kho hàng (/api/products),
- * sinh nội dung 4 kênh (/api/ai/omni-generate) & tạo Shortlink Affiliate (/r/:code).
+ * sinh nội dung 5 kênh (/api/ai/omni-generate) & tạo Shortlink Affiliate (/r/:code).
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -67,10 +67,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const subIdInput = document.getElementById('subIdInput');
   const saveBtn = document.getElementById('saveBtn');
   const connectionStatus = document.getElementById('connectionStatus');
+  const extAuthUser = document.getElementById('extAuthUser');
+  const extAuthPass = document.getElementById('extAuthPass');
+  const btnExtLogin = document.getElementById('btnExtLogin');
+  const btnExtLogout = document.getElementById('btnExtLogout');
+  const extAuthStatus = document.getElementById('extAuthStatus');
 
   const DEFAULT_VERCEL_URL = 'https://autobiz-ai-seven.vercel.app';
   let currentBackendUrl = DEFAULT_VERCEL_URL;
   let currentSubId = 'vuonggia';
+  let currentAuthToken = '';
+
+  function authHeaders() {
+    const h = { 'Content-Type': 'application/json' };
+    if (currentAuthToken) {
+      h.Authorization = `Bearer ${currentAuthToken}`;
+    }
+    return h;
+  }
+
+  function updateExtAuthStatus(label, isErr = false) {
+    if (!extAuthStatus) return;
+    extAuthStatus.style.color = isErr ? '#7F1D1D' : '#166534';
+    extAuthStatus.textContent = label;
+  }
 
   if (btnPresetVercel) {
     btnPresetVercel.addEventListener('click', () => {
@@ -99,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // 2. Nạp cấu hình đã lưu
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
-    chrome.storage.sync.get(['backendUrl', 'subId'], (res) => {
+    chrome.storage.sync.get(['backendUrl', 'subId', 'authToken'], (res) => {
       if (res.backendUrl) {
         currentBackendUrl = res.backendUrl.trim().replace(/\/$/, '');
         backendUrlInput.value = currentBackendUrl;
@@ -108,10 +128,68 @@ document.addEventListener('DOMContentLoaded', () => {
         currentSubId = res.subId.trim();
         subIdInput.value = currentSubId;
       }
+      if (res.authToken) {
+        currentAuthToken = String(res.authToken).trim();
+        updateExtAuthStatus('Đã có phiên đăng nhập (Bearer Token).');
+      } else {
+        updateExtAuthStatus('Chưa đăng nhập — vui lòng đăng nhập hoặc mở WebApp.', true);
+      }
       checkServerHealth(currentBackendUrl);
     });
   } else {
     checkServerHealth(currentBackendUrl);
+  }
+
+  // 2b. Đăng nhập / Đăng xuất nhanh từ Extension Settings
+  if (btnExtLogin) {
+    btnExtLogin.addEventListener('click', async () => {
+      const username = extAuthUser ? extAuthUser.value.trim() : '';
+      const password = extAuthPass ? extAuthPass.value : '';
+      if (!username || !password) {
+        return updateExtAuthStatus('Nhập đầy đủ tên đăng nhập và mật khẩu.', true);
+      }
+      const orig = btnExtLogin.textContent;
+      btnExtLogin.disabled = true;
+      btnExtLogin.textContent = 'Đang xử lý...';
+      try {
+        const res = await fetch(`${currentBackendUrl}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.token) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        currentAuthToken = data.token;
+        if (data.user && data.user.subId) {
+          currentSubId = data.user.subId;
+          subIdInput.value = currentSubId;
+        }
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
+          chrome.storage.sync.set({ authToken: currentAuthToken, subId: currentSubId });
+        }
+        if (extAuthPass) extAuthPass.value = '';
+        updateExtAuthStatus(`Đã đăng nhập: ${data.user?.displayName || username}`);
+        checkServerHealth(currentBackendUrl);
+      } catch (err) {
+        updateExtAuthStatus(`Lỗi: ${err.message}`, true);
+      } finally {
+        btnExtLogin.disabled = false;
+        btnExtLogin.textContent = orig;
+      }
+    });
+  }
+
+  if (btnExtLogout) {
+    btnExtLogout.addEventListener('click', () => {
+      currentAuthToken = '';
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
+        chrome.storage.sync.remove(['authToken']);
+      }
+      updateExtAuthStatus('Đã đăng xuất Extension.', true);
+      checkServerHealth(currentBackendUrl);
+    });
   }
 
   // 3. Lưu cấu hình
@@ -136,7 +214,15 @@ document.addEventListener('DOMContentLoaded', () => {
     quickStatusText.textContent = `Máy chủ: ${url.replace(/^https?:\/\//, '')}`;
     connectionStatus.textContent = '- Đang kiểm tra kết nối máy chủ AutoBiz AI...';
     try {
-      const res = await fetch(`${url}/api/analytics/summary`, { method: 'GET' });
+      const res = await fetch(`${url}/api/analytics/summary`, {
+        method: 'GET',
+        headers: authHeaders()
+      });
+      if (res.status === 401) {
+        connectionStatus.style.color = '#92400E';
+        connectionStatus.textContent = '- Máy chủ sẵn sàng. Vui lòng đăng nhập tài khoản Demo ở trên để đồng bộ.';
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         const totalProd = data?.summary?.totalProducts ?? 0;
@@ -160,10 +246,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // 4. Lấy thông tin từ Tab đang mở (Shopee / TikTok / Web)
   function detectCategoryFromTitle(title) {
     const t = String(title || '').toLowerCase();
-    if (/sữa rửa mặt|kem|serum|son|nước hoa|mỹ phẩm|dầu gội|sữa tắm|cerave|hasaki|skincare|lotion/.test(t)) return 'fmcg';
+    if (/laptop|macbook|thinkpad|dell|asus|hp|lenovo|iphone|ipad|màn hình|\bpc\b|máy tính|điện thoại/.test(t)) return 'tech';
+    if (/sữa rửa mặt|kem chống|kem dưỡng|serum|\bson\b|nước hoa|mỹ phẩm|dầu gội|sữa tắm|cerave|hasaki|skincare|lotion/.test(t)) return 'fmcg';
     if (/áo|quần|váy|đầm|giày|dép|hoodie|túi xách|thời trang/.test(t)) return 'fashion';
-    if (/laptop|macbook|thinkpad|dell|asus|hp|lenovo|iphone|ipad|màn hình|pc/.test(t)) return 'tech';
-    if (/nồi|chảo|quạt|máy hút|đèn|bình giữ nhiệt|gia dụng|kệ/.test(t)) return 'home';
+    if (/nồi|chảo|quạt|máy hút|đèn|bình giữ nhiệt|gia dụng|\bkệ\b/.test(t)) return 'home';
     return 'accessories';
   }
 
@@ -249,11 +335,15 @@ document.addEventListener('DOMContentLoaded', () => {
       return setStatus('- Vui lòng nhập Tên mặt hàng hoặc Mô tả thô.', 'error');
     }
 
+    const origSaveLabel = btnSaveCatalog.textContent;
+    btnSaveCatalog.disabled = true;
+    btnSaveCatalog.textContent = 'Đang lưu...';
     setStatus('- Đang lưu sản phẩm vào Kho Hàng Đa Ngành...', 'loading');
     try {
+      const specsList = rawDesc ? rawDesc.split('\n').map((s) => s.trim()).filter(Boolean) : [];
       const res = await fetch(`${currentBackendUrl}/api/products`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           name: name || rawDesc.split('\n')[0].slice(0, 80),
           category,
@@ -261,7 +351,7 @@ document.addEventListener('DOMContentLoaded', () => {
           commission_rate: commissionRate,
           affiliate_base_url: affiliateBaseUrl,
           images: capturedImages,
-          specs: rawDesc ? { "Điểm nổi bật": rawDesc } : {}
+          specs: specsList
         })
       });
       const data = await res.json();
@@ -272,10 +362,13 @@ document.addEventListener('DOMContentLoaded', () => {
       notifyWebAppRefresh();
     } catch (err) {
       setStatus(`- Lỗi: ${err.message}`, 'error');
+    } finally {
+      btnSaveCatalog.disabled = false;
+      btnSaveCatalog.textContent = origSaveLabel;
     }
   });
 
-  // 6. Sinh 4 kênh + Tạo Shortlink Affiliate (/r/:code)
+  // 6. Sinh 5 kênh + Tạo Shortlink Affiliate (/r/:code)
   btnGenerateOmni.addEventListener('click', async () => {
     const name = prodNameInput.value.trim();
     const category = prodCategoryInput.value;
@@ -289,14 +382,17 @@ document.addEventListener('DOMContentLoaded', () => {
       return setStatus('- Vui lòng nhập Tên mặt hàng hoặc Mô tả để AI xử lý.', 'error');
     }
 
-    setStatus('- Đang tạo Shortlink Affiliate & sinh nội dung 4 kênh...', 'loading');
+    const origOmniLabel = btnGenerateOmni.textContent;
+    btnGenerateOmni.disabled = true;
+    btnGenerateOmni.textContent = 'Đang sinh nội dung 5 kênh...';
+    setStatus('- Đang tạo Shortlink Affiliate & sinh nội dung 5 kênh...', 'loading');
     resultBox.classList.remove('visible');
 
     try {
       // Bước 1: Tạo Shortlink /r/:code
       const linkRes = await fetch(`${currentBackendUrl}/api/affiliate/shorten`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           baseUrl,
           productName: name || rawDesc.slice(0, 60),
@@ -315,11 +411,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const linkObj = linkData.entry || linkData.link || {};
       const fullShortUrl = linkData.shortUrl || `${currentBackendUrl}/r/${linkObj.shortCode}`;
 
-      // Bước 2: Gọi Gemini AI sinh 4 kênh
+      // Bước 2: Gọi Gemini AI sinh 5 kênh
       const combinedText = `${name}\nGiá: ${priceRetail.toLocaleString('vi-VN')}đ\n${rawDesc}`;
       const aiRes = await fetch(`${currentBackendUrl}/api/ai/omni-generate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           rawText: combinedText,
           category,
@@ -330,21 +426,24 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       const aiData = await aiRes.json();
       if (!aiRes.ok || !aiData.success) {
-        throw new Error(aiData.error || 'Lỗi sinh nội dung 4 kênh');
+        throw new Error(aiData.error || 'Lỗi sinh nội dung 5 kênh');
       }
 
       shortlinkText.textContent = fullShortUrl;
       const ch = aiData.channels || {};
       omniSummary.innerHTML = [
-        `- Đã sinh đủ 4 bản: Facebook (${(ch.facebook || '').length} ký tự), TikTok Script (${(ch.tiktok || '').length} ký tự), Zalo OA, Shopee SEO.`,
+        `- Đã sinh đủ 5 bản: Facebook (${(ch.facebook || '').length} ký tự), Instagram, TikTok Script (${(ch.tiktok || '').length} ký tự), Zalo OA, Shopee SEO.`,
         `- Hoa hồng dự kiến/đơn: ${Math.round((priceRetail * commissionRate) / 100).toLocaleString('vi-VN')} VNĐ.`
       ].join('<br>');
 
       resultBox.classList.add('visible');
-      setStatus('- Hoàn tất! Đã tạo Shortlink & nội dung 4 kênh.', 'success');
+      setStatus('- Hoàn tất! Đã tạo Shortlink & nội dung 5 kênh.', 'success');
       notifyWebAppRefresh();
     } catch (err) {
       setStatus(`- Lỗi: ${err.message}`, 'error');
+    } finally {
+      btnGenerateOmni.disabled = false;
+      btnGenerateOmni.textContent = origOmniLabel;
     }
   });
 
@@ -355,6 +454,8 @@ document.addEventListener('DOMContentLoaded', () => {
     navigator.clipboard.writeText(text).then(() => {
       btnCopyShortlink.textContent = 'ĐÃ CHÉP';
       setTimeout(() => { btnCopyShortlink.textContent = 'SAO CHÉP'; }, 1500);
+    }).catch(() => {
+      setStatus('- Không thể tự động sao chép, vui lòng copy thủ công.', 'error');
     });
   });
 
@@ -371,9 +472,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function notifyWebAppRefresh() {
     if (typeof chrome !== 'undefined' && chrome.tabs) {
       chrome.tabs.query({}, (tabs) => {
+        if (chrome.runtime.lastError || !Array.isArray(tabs)) return;
         tabs.forEach((t) => {
           if (t.url && t.url.startsWith(currentBackendUrl)) {
-            chrome.tabs.sendMessage(t.id, { action: 'AUTOBIZ_REFRESH_DATA' }, () => {});
+            chrome.tabs.sendMessage(t.id, { action: 'AUTOBIZ_REFRESH_DATA' }, () => {
+              void chrome.runtime.lastError;
+            });
           }
         });
       });

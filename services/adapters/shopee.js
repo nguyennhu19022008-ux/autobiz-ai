@@ -2,7 +2,9 @@ async function dispatchShopee(postData, settings = {}) {
   const seoCopy = postData.channel_contents?.shopee || postData.finalContent || '';
   const partnerId = settings.shopeePartnerId || process.env.SHOPEE_PARTNER_ID;
 
-  if (partnerId && settings.shopeeAccessToken) {
+  const partnerKey = settings.shopeePartnerKey || settings.shopeeAccessToken || process.env.SHOPEE_ACCESS_TOKEN;
+
+  if (partnerId && partnerKey) {
     return {
       channel: 'shopee',
       status: 'published',

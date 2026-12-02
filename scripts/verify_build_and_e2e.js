@@ -3,6 +3,9 @@
  * Kịch bản Kiểm định Đóng gói Production, HTTP 200, Luồng End-to-End & Responsive (Giai đoạn 5: CV12 – CV15)
  */
 
+process.env.VG_TEST_MODE = '1';
+if (!process.env.SUPABASE_URL) process.env.SUPABASE_URL = '';
+
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
@@ -52,19 +55,27 @@ function checkStaticPackaging() {
   assert(rewritesStr.includes('/r/(.*)'), 'Thiếu rewrite /r/(.*) trong vercel.json');
   console.log('- [OK] Cấu hình vercel.json hợp lệ (Cache-Control an toàn & định tuyến /r/:code đầy đủ).');
 
-  // Kiểm tra query string cache-busting trong index.html
+  // Kiểm tra query string cache-busting trong index.html & pitch-deck.html
   const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-  assert(indexHtml.includes('/css/style.css?v=20261126_v13'), 'Thiếu cache-busting trên style.css trong index.html');
-  assert(indexHtml.includes('/js/autobiz.js?v=20261126_v13'), 'Thiếu cache-busting trên autobiz.js trong index.html');
+  assert(indexHtml.includes('/css/style.css?v=20261202_v14'), 'Thiếu cache-busting v14 trên style.css trong index.html');
+  assert(indexHtml.includes('/js/autobiz.js?v=20261202_v14'), 'Thiếu cache-busting v14 trên autobiz.js trong index.html');
   assert(!indexHtml.includes('id="modalOnboarding"'), 'Vẫn còn sót modal onboarding cũ #modalOnboarding trong index.html');
   assert(indexHtml.includes('id="btnLogout"'), 'Thiếu nút Đăng xuất #btnLogout trong index.html');
   assert(indexHtml.includes('id="modalProfile"'), 'Thiếu modal Hồ sơ & Đổi mật khẩu #modalProfile trong index.html');
+  assert(indexHtml.includes('id="formDeleteAccount"'), 'Thiếu form Quyền được lãng quên #formDeleteAccount trong index.html');
   assert(indexHtml.includes('id="btnThemeToggle"'), 'Thiếu nút chuyển đổi Dual Theme #btnThemeToggle trong index.html');
   assert(indexHtml.includes('settingInstagramAccountId'), 'Thiếu cấu hình Instagram trong Settings');
   assert(indexHtml.includes('btnExtractUrlToModal'), 'Thiếu nút tự bóc tách URL sản phẩm');
   assert(indexHtml.includes('btnCopyBioLink'), 'Thiếu nút Copy Link Bio');
   assert(indexHtml.includes('modalVietQr'), 'Thiếu modal đối soát VietQR');
-  console.log('- [OK] Đã gắn cache-busting (?v=20261125_v11) và đầy đủ Dual Theme + các mảnh ghép v1.1.');
+
+  const pitchHtml = fs.readFileSync(path.join(ROOT, 'public/pitch-deck.html'), 'utf8');
+  assert(!pitchHtml.includes('slide-zero') && !pitchHtml.includes('VUONGGIA'), 'Vẫn còn Slide 0 bản quyền trong pitch-deck.html');
+  assert(pitchHtml.includes('01 / 12'), 'Thiếu chỉ số 01 / 12 trong pitch-deck.html');
+
+  const extFiles = fs.readdirSync(path.join(ROOT, 'extension'));
+  assert(!extFiles.includes('fb_robot.js') && !extFiles.includes('fb_robot.css'), 'Vẫn còn fb_robot.js/css trong extension/');
+  console.log('- [OK] Đã gắn cache-busting (?v=20261202_v14), bỏ Slide 0, bỏ fb_robot và đầy đủ tính năng v14.');
 
   // Kiểm tra Responsive & Calm Mobile Performance trong style.css
   const styleCss = fs.readFileSync(path.join(ROOT, 'public/css/style.css'), 'utf8');
@@ -88,21 +99,17 @@ async function runEndToEndVerify() {
   console.log(`- Đã khởi chạy máy chủ kiểm thử tại ${baseUrl}`);
 
   try {
-    // 1. Kiểm tra HTTP 200 trên toàn bộ các trang và tài nguyên tĩnh
+    // 1. Kiểm tra HTTP 200 trên toàn bộ các trang và tài nguyên tĩnh công khai
     const staticEndpoints = [
       '/',
       '/admin',
       '/app',
       '/dashboard',
       '/cockpit',
-      '/css/style.css?v=20261126_v13',
-      '/js/autobiz.js?v=20261126_v13',
+      '/css/style.css?v=20261202_v14',
+      '/js/autobiz.js?v=20261202_v14',
       '/manifest.json',
       '/icons/icon.svg',
-      '/api/settings',
-      '/api/products',
-      '/api/affiliate/links',
-      '/api/analytics/summary',
       '/slides',
       '/pitch-deck',
       '/charts/chart1_b2b_scale_channels.png',
@@ -113,12 +120,35 @@ async function runEndToEndVerify() {
       const res = await fetch(`${baseUrl}${ep}`);
       assert.strictEqual(res.status, 200, `Endpoint ${ep} trả về HTTP ${res.status} thay vì 200 OK`);
     }
-    console.log(`- [OK] Tất cả ${staticEndpoints.length}/${staticEndpoints.length} đường dẫn Giao diện, Asset & API trả về HTTP 200 OK (0 lỗi 404).`);
+
+    // 1b. Kiểm tra API bảo vệ trả về HTTP 401 khi chưa đăng nhập
+    const protectedApis = ['/api/settings', '/api/products', '/api/affiliate/links', '/api/analytics/summary'];
+    for (const ep of protectedApis) {
+      const r = await fetch(`${baseUrl}${ep}`);
+      assert.strictEqual(r.status, 401, `Endpoint ${ep} khi chưa đăng nhập phải trả về HTTP 401 thay vì ${r.status}`);
+    }
+
+    // 1c. Đăng nhập tài khoản Demo Chủ Shop (admin / autobiz2026) & kiểm tra HTTP 200 API
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: process.env.DEMO_ADMIN_PASS || 'autobiz2026' })
+    });
+    assert.strictEqual(loginRes.status, 200, 'Đăng nhập demo admin phải trả HTTP 200');
+    const loginJson = await loginRes.json();
+    assert(loginJson.token, 'Thiếu JWT token sau khi đăng nhập demo');
+    const authHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${loginJson.token}` };
+
+    for (const ep of protectedApis) {
+      const r = await fetch(`${baseUrl}${ep}`, { headers: { Authorization: `Bearer ${loginJson.token}` } });
+      assert.strictEqual(r.status, 200, `Endpoint ${ep} sau đăng nhập trả HTTP ${r.status}`);
+    }
+    console.log(`- [OK] Tất cả ${staticEndpoints.length} route tĩnh & ${protectedApis.length} API bảo vệ (401 guest / 200 authed) đạt chuẩn.`);
 
     // 2. Test bước 1: Thêm sản phẩm mới vào Kho hàng đa ngành (POST /api/products)
     const prodRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         sku: 'E2E-PK01',
         name: 'Tai Nghe Bluetooth Chống Ồn ANC Pro',
@@ -137,7 +167,7 @@ async function runEndToEndVerify() {
     // 3. Test bước 2: Tạo Shortlink Affiliate (/api/affiliate/shorten)
     const linkRes = await fetch(`${baseUrl}/api/affiliate/shorten`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({
         productId: prodJson.product.id,
         productName: prodJson.product.name,
@@ -163,7 +193,7 @@ async function runEndToEndVerify() {
     console.log(`- [OK] Bước 3 (Click Tracking): GET /r/${shortCode} chuyển hướng 302 chuẩn xác tới: ${loc}`);
 
     // 5. Test bước 4: Kiểm tra Dashboard Analytics nhảy số click & hoa hồng dự kiến
-    const sumRes = await fetch(`${baseUrl}/api/analytics/summary`);
+    const sumRes = await fetch(`${baseUrl}/api/analytics/summary`, { headers: { Authorization: `Bearer ${loginJson.token}` } });
     const sumJson = await sumRes.json();
     assert.strictEqual(sumJson.summary.totalProducts, 1, 'Tổng sản phẩm phải bằng 1');
     assert.strictEqual(sumJson.summary.totalClicks, 1, 'Tổng lượt click phải tăng lên 1');
@@ -171,12 +201,14 @@ async function runEndToEndVerify() {
     console.log(`- [OK] Bước 4 (FinTech Analytics): Lượt click = ${sumJson.summary.totalClicks}, Hoa hồng ước tính = ${sumJson.summary.totalEstimatedCommission.toLocaleString('vi-VN')} VNĐ.`);
 
   } finally {
-    // Khôi phục lại dữ liệu local sạch [] như người dùng yêu cầu
-    const dataDir = path.join(ROOT, 'data');
+    // Khôi phục lại dữ liệu trong VG_DATA_DIR (hoặc data local) sạch
+    const dataDir = process.env.VG_DATA_DIR || path.join(ROOT, 'data');
     for (const f of ['products.json', 'affiliate_links.json', 'posts.json', 'circular_queue.json', 'model_templates.json']) {
-      fs.writeFileSync(path.join(dataDir, f), '[]', 'utf8');
+      if (fs.existsSync(dataDir)) {
+        fs.writeFileSync(path.join(dataDir, f), '[]', 'utf8');
+      }
     }
-    console.log('- [OK] Đã làm sạch lại dữ liệu test (data/*.json = []) sau khi hoàn tất kiểm thử.');
+    console.log('- [OK] Đã làm sạch lại dữ liệu test sau khi hoàn tất kiểm thử.');
     await new Promise((resolve) => server.close(resolve));
   }
 }

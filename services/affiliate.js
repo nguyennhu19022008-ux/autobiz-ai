@@ -50,7 +50,7 @@ function createShortLink({
     productId,
     productName,
     priceRetail: Number(priceRetail) || 0,
-    commissionRate: Number(commissionRate) || 10,
+    commissionRate: (commissionRate !== undefined && commissionRate !== '') ? Number(commissionRate) : 10,
     channel: String(channel).toLowerCase(),
     campaign,
     subId,
@@ -111,7 +111,7 @@ function recordOrderForLink(shortCode, { orderAmount, quantity = 1 } = {}) {
   const qty = Math.max(1, Number(quantity) || 1);
   const unitPrice = Number(item.priceRetail) || 250000;
   const amount = Number(orderAmount) > 0 ? Number(orderAmount) : unitPrice * qty;
-  const rate = Number(item.commissionRate) || 10;
+  const rate = (item.commissionRate !== undefined && item.commissionRate !== '') ? Number(item.commissionRate) : 10;
   const comm = Math.round(amount * (rate / 100));
 
   item.confirmedOrders = (Number(item.confirmedOrders) || 0) + qty;
@@ -132,7 +132,11 @@ function readWebhookLogs() {
 }
 
 function writeWebhookLogs(logs) {
-  return writeJsonSafe(WEBHOOK_LOGS_FILENAME, Array.isArray(logs) ? logs.slice(0, 50) : []);
+  if (!Array.isArray(logs)) return writeJsonSafe(WEBHOOK_LOGS_FILENAME, []);
+  const confirmed = logs.filter((l) => l && l.result === 'confirmed');
+  const others = logs.filter((l) => !l || l.result !== 'confirmed');
+  const combined = [...confirmed.slice(0, 400), ...others.slice(0, 100)].slice(0, 500);
+  return writeJsonSafe(WEBHOOK_LOGS_FILENAME, combined);
 }
 
 function listWebhookLogs() {
@@ -257,8 +261,8 @@ function filterLinksByScope(links, { subId, owner, role } = {}) {
     if (cleanOwner === 'admin') {
       return links.filter((l) => {
         const lOwner = String(l.owner || '').trim().toLowerCase();
-        const lSub = String(l.subId || '').trim().toLowerCase();
-        return !lOwner || lOwner === 'admin' || lOwner === 'superadmin' || lSub.startsWith('ctv');
+        const lShop = String(l.shopOwner || '').trim().toLowerCase();
+        return (!lOwner && !lShop) || lOwner === 'admin' || lOwner === 'superadmin' || lShop === 'admin';
       });
     }
     return links.filter((l) => {

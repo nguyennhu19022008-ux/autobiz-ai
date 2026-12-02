@@ -317,9 +317,16 @@ async function runAllTests() {
       'Bóc tách chuẩn tên tiếng Việt (không lỗi chữ hoa), ngành tech, từ chối URL sai định dạng (400)',
       async () => {
         const url = 'https://shopee.vn/%C4%90i%E1%BB%87n-Tho%E1%BA%A1i-Xiaomi-17T-Pro-12GB-512GB-Ch%C3%ADnh-H%C3%A3ng-i.1731082101.41731255073';
-        const res = await fetch(`${baseUrl}/api/catalog/extract-url`, {
+        const unauth = await fetch(`${baseUrl}/api/catalog/extract-url`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        assert.strictEqual(unauth.status, 401);
+
+        const res = await fetch(`${baseUrl}/api/catalog/extract-url`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${shopAToken}` },
           body: JSON.stringify({ url })
         });
         assert.strictEqual(res.status, 200);
@@ -330,7 +337,7 @@ async function runAllTests() {
 
         const bad = await fetch(`${baseUrl}/api/catalog/extract-url`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${shopAToken}` },
           body: JSON.stringify({ url: 'invalid_url' })
         });
         assert.strictEqual(bad.status, 400);
@@ -954,6 +961,7 @@ async function runAllTests() {
     // =========================================================================
     console.log('\n--- NHÓM 7: KIỂM THỬ TRỰC TIẾP PRODUCTION (VERCEL + SUPABASE) ---');
 
+    if (process.env.SKIP_PROD !== '1') {
     await runCase(
       'PROD-01',
       'Production Health',
@@ -971,18 +979,18 @@ async function runAllTests() {
     await runCase(
       'PROD-02',
       'Production Assets',
-      'Kiểm tra trang chủ & tài nguyên giao diện mới (?v=20261126_v13) trả HTTP 200 (0 lỗi 404)',
-      'index.html chứa Dual Theme & v13; style.css, autobiz.js, 5 ảnh Landing, manifest.json, icon.svg đều 200 OK',
+      'Kiểm tra trang chủ & tài nguyên giao diện mới (?v=20261202_v14) trả HTTP 200 (0 lỗi 404)',
+      'index.html chứa Dual Theme & v14; style.css, autobiz.js, 5 ảnh Landing, manifest.json, icon.svg đều 200 OK',
       async () => {
         const htmlRes = await fetch(`${PROD_URL}/`);
         assert.strictEqual(htmlRes.status, 200);
         const html = await htmlRes.text();
-        assert(html.includes('style.css?v=20261126_v13') && html.includes('autobiz.js?v=20261126_v13'));
+        assert(html.includes('style.css?v=20261202_v14') && html.includes('autobiz.js?v=20261202_v14'));
         assert(html.includes('data-theme="dark"') && html.includes('btnThemeToggle'));
 
         const assets = [
-          '/css/style.css?v=20261126_v13',
-          '/js/autobiz.js?v=20261126_v13',
+          '/css/style.css?v=20261202_v14',
+          '/js/autobiz.js?v=20261202_v14',
           '/images/landing/dashboard-dark.png',
           '/images/landing/studio-dark.png',
           '/images/landing/bio-public.png',
@@ -1129,12 +1137,17 @@ async function runAllTests() {
         return `Tài khoản KOC thật ổn định: ${prodRes.products.length} SP, ${sumRes.summary.totalLinks} link, ${sumRes.summary.totalClicks} clicks`;
       }
     );
+    } else {
+      console.log('  [SKIP] PROD-01..PROD-08 skipped (SKIP_PROD=1 pre-deploy local check)');
+    }
   } finally {
     server.close();
+    const baseDataDir = process.env.VG_DATA_DIR || path.join(__dirname, '..', 'data');
     for (const rel of cleanupFiles) {
-      const full = path.join(__dirname, '..', rel);
+      const fileName = path.basename(rel);
+      const full = path.join(baseDataDir, fileName);
       if (fs.existsSync(full)) {
-        if (['data/users.json', 'data/payout_requests.json', 'data/user_settings.json'].includes(rel)) {
+        if (['users.json', 'payout_requests.json', 'user_settings.json'].includes(fileName)) {
           fs.unlinkSync(full);
         } else {
           fs.writeFileSync(full, '[]', 'utf8');

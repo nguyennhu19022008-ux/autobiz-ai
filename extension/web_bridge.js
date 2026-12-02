@@ -15,14 +15,14 @@
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg && msg.action === 'AUTOBIZ_REFRESH_DATA') {
-        window.postMessage({ action: 'AUTOBIZ_EXTENSION_SYNC' }, '*');
+        window.postMessage({ action: 'AUTOBIZ_EXTENSION_SYNC' }, window.location.origin);
         sendResponse({ ok: true });
       }
     });
   }
 
   window.addEventListener('message', (event) => {
-    if (event.source !== window) return;
+    if (event.source !== window || event.origin !== window.location.origin) return;
     const data = event.data;
     if (!data || !data.action) return;
 
@@ -33,7 +33,17 @@
         version: (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getManifest)
           ? chrome.runtime.getManifest().version
           : '2.0.0'
-      }, '*');
+      }, window.location.origin);
+    } else if (data.action === 'AUTOBIZ_SYNC_TOKEN' && typeof data.token === 'string' && data.token.trim()) {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
+        const update = { authToken: data.token.trim() };
+        if (data.user && data.user.subId) update.subId = data.user.subId;
+        chrome.storage.sync.set(update);
+      }
+    } else if (data.action === 'AUTOBIZ_CLEAR_TOKEN') {
+      if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
+        chrome.storage.sync.remove(['authToken']);
+      }
     }
   });
 })();

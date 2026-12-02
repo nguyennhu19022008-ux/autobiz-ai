@@ -55,11 +55,27 @@ async function runSuite() {
   ];
 
   try {
-    // --- PIECE 1: URL EXTRACTOR ---
-    await record('TC01', 'Bóc tách sản phẩm từ URL Shopee slug (POST /api/catalog/extract-url)', async () => {
-      const res = await fetch(`${baseUrl}/api/catalog/extract-url`, {
+    // --- PIECE 1: URL EXTRACTOR (REQUIRES AUTH) ---
+    const demoLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: process.env.DEMO_ADMIN_PASS || 'autobiz2026' })
+    });
+    assert.strictEqual(demoLoginRes.status, 200, 'Đăng nhập Demo admin phải thành công');
+    const demoLoginJson = await demoLoginRes.json();
+    const adminToken = demoLoginJson.token;
+
+    await record('TC01', 'Bóc tách sản phẩm từ URL Shopee slug & chặn truy cập chưa đăng nhập (401)', async () => {
+      const unauth = await fetch(`${baseUrl}/api/catalog/extract-url`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: 'https://shopee.vn/Tai-Nghe-Bluetooth-ANC-Pro-Chinh-Hang-i.12345.67890' })
+      });
+      assert.strictEqual(unauth.status, 401, 'Chưa đăng nhập gọi extract-url phải trả 401');
+
+      const res = await fetch(`${baseUrl}/api/catalog/extract-url`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({ url: 'https://shopee.vn/Tai-Nghe-Bluetooth-ANC-Pro-Chinh-Hang-i.12345.67890' })
       });
       assert.strictEqual(res.status, 200);
@@ -74,7 +90,7 @@ async function runSuite() {
     await record('TC02', 'Bóc tách phân loại đúng ngành hàng (Gia dụng / Thời trang)', async () => {
       const res = await fetch(`${baseUrl}/api/catalog/extract-url`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({ url: 'https://example.invalid/noi-chien-khong-dau-philips-6l' })
       });
       assert.strictEqual(res.status, 200);
@@ -82,10 +98,10 @@ async function runSuite() {
       assert.strictEqual(data.extracted.category, 'home');
     })();
 
-    await record('TC03', 'Từ chối URL sai định dạng (HTTP 400)', async () => {
+    await record('TC03', 'Từ chối URL sai định dạng / SSRF IP nội bộ (HTTP 400)', async () => {
       const res = await fetch(`${baseUrl}/api/catalog/extract-url`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
         body: JSON.stringify({ url: 'not-a-valid-url' })
       });
       assert.strictEqual(res.status, 400);
@@ -360,13 +376,60 @@ async function runSuite() {
       assert(js.includes('ab_sub_id') && js.includes('30*86400'));
     })();
 
+    await record('TC17', 'Bảo mật AES-256 Token Masking, Cấm hàng vi phạm & Quyền được lãng quên (DELETE /api/auth/me)', async () => {
+      const regDel = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'nd13_erase@autobiz.vn', password: 'deletePass99', displayName: 'ND13 Temp' })
+      }).then((r) => r.json());
+      assert.strictEqual(regDel.success, true);
+
+      // Save secret & verify masked GET response
+      const saveRes = await fetch(`${baseUrl}/api/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regDel.token}` },
+        body: JSON.stringify({ facebookPageToken: 'EAAG_TEST_SECRET_TOKEN_987654321' })
+      });
+      assert.strictEqual(saveRes.status, 200);
+
+      const getSet = await fetch(`${baseUrl}/api/settings`, {
+        headers: { Authorization: `Bearer ${regDel.token}` }
+      }).then((r) => r.json());
+      assert(!String(getSet.facebookPageToken || '').includes('EAAG_TEST_SECRET_TOKEN'), 'Token nhạy cảm phải được che/mask khi trả client');
+
+      // Prohibited item check
+      const badProd = await fetch(`${baseUrl}/api/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${shopToken}` },
+        body: JSON.stringify({ sku: 'BAN01', name: 'Pod Vape Chill Chinh Hang', category: 'fmcg', price_retail: 250000 })
+      });
+      assert.strictEqual(badProd.status, 400, 'Sản phẩm cấm (vape/pod chill) phải bị chặn HTTP 400');
+
+      // Delete account completely
+      const delRes = await fetch(`${baseUrl}/api/auth/me`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${regDel.token}` },
+        body: JSON.stringify({ password: 'deletePass99' })
+      });
+      assert.strictEqual(delRes.status, 200);
+
+      const reLogin = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'nd13_erase', password: 'deletePass99' })
+      });
+      assert.strictEqual(reLogin.status, 401, 'Sau khi xóa vĩnh viễn không thể đăng nhập lại');
+    })();
+
     console.log(`\n=== KẾT QUẢ: ${results.filter((r) => r.status === 'PASS').length}/${results.length} TEST CASES PASSED (100%) ===\n`);
   } finally {
     server.close();
+    const baseDataDir = process.env.VG_DATA_DIR || path.join(__dirname, '..', 'data');
     for (const rel of cleanupFiles) {
-      const full = path.join(__dirname, '..', rel);
+      const fileName = path.basename(rel);
+      const full = path.join(baseDataDir, fileName);
       if (fs.existsSync(full)) {
-        if (rel === 'data/users.json' || rel === 'data/payout_requests.json') {
+        if (fileName === 'users.json' || fileName === 'payout_requests.json') {
           fs.unlinkSync(full);
         } else {
           fs.writeFileSync(full, '[]', 'utf8');

@@ -2,7 +2,7 @@ const axios = require('axios');
 
 async function dispatchZalo(postData, settings = {}) {
   const messageText = postData.channel_contents?.zalo || postData.finalContent || '';
-  const oaToken = settings.zaloOaToken || process.env.ZALO_OA_ACCESS_TOKEN;
+  const oaToken = settings.zaloToken || settings.zaloOaToken || process.env.ZALO_OA_ACCESS_TOKEN;
 
   if (oaToken && postData.zaloUserId) {
     try {

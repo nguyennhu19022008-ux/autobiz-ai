@@ -10,22 +10,24 @@ function getImageDimensions(buf) {
   // JPEG check (SOI marker 0xFFD8)
   if (buf[0] === 0xFF && buf[1] === 0xD8) {
     let offset = 2;
-    while (offset < buf.length) {
+    while (offset + 3 < buf.length) {
       if (buf[offset] !== 0xFF) break;
       const marker = buf[offset + 1];
       // SOF0 (0xC0), SOF1 (0xC1), SOF2 (0xC2)
       if (marker >= 0xC0 && marker <= 0xC3) {
+        if (offset + 8 >= buf.length) return null;
         const height = buf.readUInt16BE(offset + 5);
         const width = buf.readUInt16BE(offset + 7);
         return { width, height, type: 'jpeg' };
       }
       const len = buf.readUInt16BE(offset + 2);
+      if (len < 2) break;
       offset += 2 + len;
     }
   }
 
   // PNG check (\x89PNG\r\n\x1a\n)
-  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) {
+  if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) {
     const width = buf.readUInt32BE(16);
     const height = buf.readUInt32BE(20);
     return { width, height, type: 'png' };

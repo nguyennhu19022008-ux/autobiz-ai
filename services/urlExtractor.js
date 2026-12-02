@@ -1,5 +1,37 @@
 const axios = require('axios');
 const { PRODUCT_CATEGORIES } = require('./gemini');
+const { assertProductContentAllowed } = require('./catalog');
+
+function isSafeExternalUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || '').trim());
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const host = (u.hostname || '').toLowerCase();
+    if (!host) return false;
+    if (
+      host === 'localhost' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal')
+    ) {
+      return false;
+    }
+    const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (ipv4) {
+      const a = Number(ipv4[1]);
+      const b = Number(ipv4[2]);
+      if (a === 127 || a === 10 || a === 0) return false;
+      if (a === 169 && b === 254) return false;
+      if (a === 192 && b === 168) return false;
+      if (a === 172 && b >= 16 && b <= 31) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const CATEGORY_KEYWORDS = {
   tech: ['laptop', 'macbook', 'iphone', 'ipad', 'điện thoại', 'máy tính', 'camera', 'màn hình', 'ssd', 'ram', 'bàn phím', 'chuột', 'loa', 'router', 'wifi'],
@@ -106,6 +138,10 @@ async function extractProductFromUrl(inputUrl) {
   if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
     throw new Error('Vui lòng nhập đường dẫn URL hợp lệ bắt đầu bằng http:// hoặc https://');
   }
+  if (!isSafeExternalUrl(rawUrl)) {
+    throw new Error('Đường dẫn URL trỏ tới địa chỉ nội bộ hoặc không được phép.');
+  }
+  assertProductContentAllowed(rawUrl);
 
   let finalUrl = rawUrl;
   let html = '';
@@ -175,6 +211,8 @@ async function extractProductFromUrl(inputUrl) {
   if (/shopee\.vn|shp\.ee/i.test(finalUrl)) specs.push('Nguồn sản phẩm: Shopee Mall / Affiliate');
   else if (/tiktok\.com/i.test(finalUrl)) specs.push('Nguồn sản phẩm: TikTok Shop Affiliate');
 
+  assertProductContentAllowed(resolvedName, ogDesc, rawUrl);
+
   return {
     name: resolvedName,
     sku,
@@ -192,5 +230,6 @@ async function extractProductFromUrl(inputUrl) {
 module.exports = {
   extractProductFromUrl,
   extractTitleFromSlug,
-  detectCategory
+  detectCategory,
+  isSafeExternalUrl
 };

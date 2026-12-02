@@ -1,24 +1,31 @@
 /**
- * LAPTOP VƯƠNG GIA // ZALO AUTOPOST HELPER
+ * AUTOBIZ AI // ZALO COLLECTOR & FANPAGE HELPER
  * Content Script for chat.zalo.me
  */
 
 (function () {
   'use strict';
 
-  console.log('[VG Zalo Autopost] Tiện ích tự động đẩy bài Laptop Vương Gia đã sẵn sàng!');
+  console.log('[AutoBiz Zalo Collector] Tiện ích đồng bộ sản phẩm & đăng Fanpage đã sẵn sàng!');
 
-  let defaultServerUrl = 'https://auto-post-fanpage-coral.vercel.app';
+  let defaultServerUrl = 'https://autobiz-ai-seven.vercel.app';
 
   // Load configured backend URL from storage if user customized it
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
     chrome.storage.sync.get(['backendUrl'], (result) => {
-      if (result.backendUrl) defaultServerUrl = result.backendUrl;
+      if (result.backendUrl) defaultServerUrl = result.backendUrl.trim().replace(/\/$/, '');
     });
+    if (chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName === 'sync' && changes.backendUrl && changes.backendUrl.newValue) {
+          defaultServerUrl = String(changes.backendUrl.newValue).trim().replace(/\/$/, '');
+        }
+      });
+    }
   }
 
   /**
-   * Show stylish Neo-Brutalist Toast notification
+   * Show toast notification safely via textContent (zero HTML injection)
    */
   function showToast(message, type = 'info', linkUrl = null) {
     let container = document.getElementById('vg-toast-container');
@@ -36,12 +43,24 @@
     if (type === 'success') icon = '✅';
     if (type === 'error') icon = '❌';
 
-    let contentHtml = `<span>${icon}</span> <span>${message}</span>`;
-    if (linkUrl) {
-      contentHtml += ` <a href="${linkUrl}" target="_blank" class="vg-toast-link">Xem trên Facebook ↗</a>`;
+    const iconSpan = document.createElement('span');
+    iconSpan.textContent = icon;
+    const msgSpan = document.createElement('span');
+    msgSpan.textContent = ` ${String(message || '')}`;
+    toast.appendChild(iconSpan);
+    toast.appendChild(msgSpan);
+
+    if (linkUrl && /^https?:\/\//i.test(String(linkUrl))) {
+      toast.appendChild(document.createTextNode(' '));
+      const linkEl = document.createElement('a');
+      linkEl.href = String(linkUrl);
+      linkEl.target = '_blank';
+      linkEl.rel = 'noopener noreferrer';
+      linkEl.className = 'vg-toast-link';
+      linkEl.textContent = 'Xem trên Fanpage ↗';
+      toast.appendChild(linkEl);
     }
 
-    toast.innerHTML = contentHtml;
     container.appendChild(toast);
 
     if (type !== 'loading') {
@@ -184,7 +203,7 @@
         src.includes('/w160/') ||
         src.includes('/w200/') ||
         src.includes('static.zalo.me/avatar') ||
-        (src.includes('zadn.vn') && (src.includes('120') || src.includes('160')))
+        (src.includes('zadn.vn') && /\/w(?:120|160)\/|_(?:120|160)\./i.test(src))
       );
       if (isAvatarUrl) return;
 
@@ -234,6 +253,14 @@
    */
   async function isBannedDocumentOrSpreadsheet(src) {
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        resolve(val);
+      };
+      const timeoutId = setTimeout(() => done(false), 5000);
       try {
         const img = new Image();
         img.crossOrigin = 'anonymous';
@@ -244,7 +271,7 @@
           // Reject avatars or tiny images
           if ((w <= 250 && h <= 250) || w < 250 || h < 250) {
             console.log('[Content] 🚫 Chặn ảnh đại diện / ảnh nhỏ:', `${w}x${h}`);
-            return resolve(true);
+            return done(true);
           }
 
           try {
@@ -279,17 +306,17 @@
                 whitePercent: Math.round(whiteRatio * 100) + '%',
                 satPercent: Math.round(avgSat * 100) + '%'
               });
-              return resolve(true);
+              return done(true);
             }
           } catch (e) {
             // If cross-origin prevents canvas reading, allow photo
           }
-          resolve(false);
+          done(false);
         };
-        img.onerror = () => resolve(false);
+        img.onerror = () => done(false);
         img.src = src;
       } catch (err) {
-        resolve(false);
+        done(false);
       }
     });
   }
@@ -395,33 +422,28 @@
   }
 
   /**
-   * Send post data to Laptop Vương Gia backend
-   * Supports: 'fanpage' | 'personal' | 'both'
+   * Send post data to AutoBiz AI backend (Fanpage-only via Graph API)
    */
   async function pushToFacebook(data, options = { publishImmediately: true, target: 'fanpage' }, btnElement = null) {
+    const originalBtnText = options.originalBtnText || (btnElement ? btnElement.textContent : '');
     if (!data.text && data.mediaUrls.length === 0) {
       showToast('Không tìm thấy nội dung bài viết hoặc hình ảnh để đăng!', 'error');
       return;
     }
 
-    const target = options.target || 'fanpage';
+    const target = 'fanpage';
     const publishImmediately = Boolean(options.publishImmediately);
 
-    const originalBtnText = btnElement ? btnElement.innerHTML : '';
     const mediaCount = data.mediaUrls ? data.mediaUrls.length : 0;
     const mediaLabel = mediaCount > 0 ? ` (kèm ${mediaCount} ảnh HD)` : '';
 
     if (btnElement) {
-      btnElement.innerHTML = `🌀 Đang xử lý${mediaCount > 0 ? ' (' + mediaCount + ' ảnh)' : ''}...`;
+      btnElement.textContent = `🌀 Đang xử lý${mediaCount > 0 ? ' (' + mediaCount + ' ảnh)' : ''}...`;
       btnElement.style.opacity = '0.7';
       btnElement.disabled = true;
     }
 
-    let actionLabel = 'Đăng lên Fanpage';
-    if (target === 'both') actionLabel = 'Đăng Kép (Fanpage + Cá Nhân)';
-    if (target === 'personal') actionLabel = 'Soạn bài Trang Cá Nhân';
-    if (!publishImmediately && target === 'fanpage') actionLabel = 'Đưa vào Hàng đợi';
-
+    const actionLabel = publishImmediately ? 'Đăng lên Fanpage' : 'Đưa vào Hàng đợi Fanpage';
     const loadingToast = showToast(`Đang bóc tách AI và ${actionLabel}${mediaLabel}...`, 'loading');
 
     try {
@@ -429,8 +451,8 @@
       const payload = {
         rawText: data.text,
         mediaUrls: data.mediaUrls,
-        publishImmediately: publishImmediately,
-        target: target
+        publishImmediately,
+        target
       };
 
       // Delegate to Background Service Worker to bypass Zalo Web page CSP completely
@@ -439,7 +461,7 @@
           chrome.runtime.sendMessage({
             action: 'pushPost',
             serverUrl: defaultServerUrl,
-            payload: payload
+            payload
           }, (res) => {
             if (chrome.runtime.lastError) {
               resolve({ success: false, error: chrome.runtime.lastError.message });
@@ -453,12 +475,10 @@
           });
         });
       } else {
-        // Direct fetch fallback for non-extension environments
         const response = await fetch(`${defaultServerUrl}/api/extension/push-post`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         result = await response.json();
@@ -470,7 +490,6 @@
         const post = result.post || {};
         const code = post.machineCode ? `#${post.machineCode}` : '';
 
-        // Tự động sao chép nội dung bài viết vào Clipboard để người dùng dán tự do
         if (post.content && navigator.clipboard && navigator.clipboard.writeText) {
           try {
             await navigator.clipboard.writeText(post.content);
@@ -479,54 +498,21 @@
           }
         }
 
-        // 1. Chế độ ĐĂNG CẢ HAI (Both: Fanpage + Facebook cá nhân Robot)
-        if (target === 'both') {
-          showToast(`Đã xuất bản mã ${code} lên Fanpage! Robot đang tự động đăng tiếp lên Trang Cá Nhân...`, 'success', result.fbPostUrl);
-          
-          if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({
-              action: 'triggerPersonalRobot',
-              payload: {
-                content: post.content,
-                mediaUrls: data.mediaUrls,
-                machineCode: post.machineCode || ''
-              }
-            });
-          }
-        }
-        // 2. Chế độ ĐĂNG TRANG CÁ NHÂN (Personal only via Robot)
-        else if (target === 'personal') {
-          showToast(`🤖 Robot đang tự động mở Facebook và đăng bài ${code}...`, 'success');
-          
-          if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({
-              action: 'triggerPersonalRobot',
-              payload: {
-                content: post.content,
-                mediaUrls: data.mediaUrls,
-                machineCode: post.machineCode || ''
-              }
-            });
-          }
-        }
-        // 3. Chế độ FANPAGE
-        else {
-          const successMsg = publishImmediately
-            ? `Đã đăng thành công mã ${code}${mediaLabel} lên Fanpage!`
-            : `Đã đưa bài ${code}${mediaLabel} vào hàng đợi!`;
+        const successMsg = publishImmediately
+          ? `Đã đăng thành công mã ${code}${mediaLabel} lên Fanpage!`
+          : `Đã đưa bài ${code}${mediaLabel} vào hàng đợi Fanpage!`;
 
-          showToast(successMsg, 'success', result.fbPostUrl || post.fbPostUrl);
-        }
+        showToast(successMsg, 'success', result.fbPostUrl || post.fbPostUrl);
       } else {
         showToast(`Lỗi: ${result.error || 'Không thể đăng bài'}`, 'error');
       }
     } catch (err) {
       loadingToast.remove();
-      console.error('[VG Zalo Autopost] Lỗi gửi dữ liệu:', err);
+      console.error('[AutoBiz Zalo] Lỗi gửi dữ liệu:', err);
       showToast(`Lỗi kết nối máy chủ: ${err.message}`, 'error');
     } finally {
       if (btnElement) {
-        btnElement.innerHTML = originalBtnText;
+        btnElement.textContent = originalBtnText;
         btnElement.style.opacity = '1';
         btnElement.disabled = false;
       }
@@ -586,32 +572,50 @@
     const wrapper = document.createElement('div');
     wrapper.className = 'vg-zalo-btn-wrapper';
 
-    // Nút 1: 🚀 ĐĂNG NGAY (Đăng đồng thời cả Fanpage + Facebook Cá Nhân)
+    // Nút 1: 🚀 ĐĂNG FANPAGE (Graph API chính thức)
     const publishBtn = document.createElement('button');
     publishBtn.className = 'vg-zalo-autopost-btn vg-btn-dual';
-    publishBtn.title = 'Bấm để AI bóc tách cấu hình, tải ảnh và ĐĂNG NGAY lên cả Fanpage lẫn Facebook Cá Nhân (Hotline: 0876637806)';
-    publishBtn.innerHTML = '🚀 ĐĂNG NGAY';
+    publishBtn.title = 'Bấm để AI bóc tách cấu hình, tải ảnh và ĐĂNG NGAY lên Fanpage chính thức';
+    publishBtn.textContent = '🚀 ĐĂNG FANPAGE';
     publishBtn.onclick = async (e) => {
       e.stopPropagation();
       e.preventDefault();
+      const origLabel = publishBtn.textContent;
       publishBtn.disabled = true;
-      publishBtn.innerHTML = '🌀 Đang nạp ảnh...';
-      const data = await extractMessageData(messageEl);
-      pushToFacebook(data, { publishImmediately: true, target: 'both' }, publishBtn);
+      publishBtn.textContent = '🌀 Đang nạp ảnh...';
+      try {
+        const data = await extractMessageData(messageEl);
+        await pushToFacebook(data, { publishImmediately: true, target: 'fanpage', originalBtnText: origLabel }, publishBtn);
+      } finally {
+        if (publishBtn.disabled) {
+          publishBtn.disabled = false;
+          publishBtn.textContent = origLabel;
+          publishBtn.style.opacity = '1';
+        }
+      }
     };
 
-    // Nút 2: ⏳ LÊN LỊCH (Đưa vào Hàng Đợi - Đăng cả Fanpage lẫn Facebook Cá Nhân)
+    // Nút 2: ⏳ LÊN LỊCH FANPAGE (Đưa vào Hàng Đợi)
     const scheduleBtn = document.createElement('button');
     scheduleBtn.className = 'vg-zalo-autopost-btn vg-btn-secondary';
-    scheduleBtn.title = 'Bấm để đưa bài vào Hàng Đợi (Đăng tự động cả Fanpage lẫn Facebook Cá Nhân vào khung giờ vàng tiếp theo)';
-    scheduleBtn.innerHTML = '⏳ LÊN LỊCH';
+    scheduleBtn.title = 'Bấm để đưa bài vào Hàng Đợi đăng tự động lên Fanpage vào khung giờ vàng tiếp theo';
+    scheduleBtn.textContent = '⏳ LÊN LỊCH FANPAGE';
     scheduleBtn.onclick = async (e) => {
       e.stopPropagation();
       e.preventDefault();
+      const origLabel = scheduleBtn.textContent;
       scheduleBtn.disabled = true;
-      scheduleBtn.innerHTML = '🌀 Đang nạp ảnh...';
-      const data = await extractMessageData(messageEl);
-      pushToFacebook(data, { publishImmediately: false, target: 'both' }, scheduleBtn);
+      scheduleBtn.textContent = '🌀 Đang nạp ảnh...';
+      try {
+        const data = await extractMessageData(messageEl);
+        await pushToFacebook(data, { publishImmediately: false, target: 'fanpage', originalBtnText: origLabel }, scheduleBtn);
+      } finally {
+        if (scheduleBtn.disabled) {
+          scheduleBtn.disabled = false;
+          scheduleBtn.textContent = origLabel;
+          scheduleBtn.style.opacity = '1';
+        }
+      }
     };
 
     wrapper.appendChild(publishBtn);

@@ -1,13 +1,13 @@
 {
-  "name": "Laptop Vương Gia - Autopost",
-  "short_name": "Vương Gia",
-  "description": "Hệ thống tự động biên tập và đăng bài bán laptop cũ Nhật từ Zalo lên Facebook Fanpage",
+  "name": "AutoBiz AI — Hệ Sinh Thái Tiếp Thị Đa Kênh & FinTech Affiliate",
+  "short_name": "AutoBiz AI",
+  "description": "Tự động hóa tiếp thị 5 kênh bằng Gemini AI và đối soát hoa hồng thực tế VietQR Napas",
   "start_url": "/",
   "id": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FDFBF7",
-  "theme_color": "#FDE047",
+  "background_color": "#09090B",
+  "theme_color": "#0284C7",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -15,21 +15,27 @@
       "sizes": "192x192 512x512",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-mark.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "shortcuts": [
     {
-      "name": "Nạp bảng kho",
-      "short_name": "Bảng kho",
-      "description": "Nạp bảng Excel kho hàng loạt",
-      "url": "/#tab-table",
+      "name": "Mở Bảng Điều Khiển",
+      "short_name": "Workspace",
+      "description": "Truy cập bảng điều khiển FinTech & Studio 5 kênh",
+      "url": "/app",
       "icons": [{ "src": "/icons/icon.svg", "sizes": "96x96" }]
     },
     {
-      "name": "Hàng đợi lên lịch",
-      "short_name": "Hàng đợi",
-      "description": "Xem hàng đợi và nạp ảnh",
-      "url": "/#tab-queue",
+      "name": "Slide Thuyết Trình",
+      "short_name": "Pitch Deck",
+      "description": "Xem bộ Slide thuyết trình dự thi LV03",
+      "url": "/slides",
       "icons": [{ "src": "/icons/icon.svg", "sizes": "96x96" }]
     }
   ]

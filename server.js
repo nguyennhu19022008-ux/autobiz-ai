@@ -38,6 +38,13 @@ const {
   deletePostFromDb
 } = require('./services/supabase');
 const runtime = require('./utils/runtime');
+const {
+  SECRET_SETTING_KEYS,
+  encryptSecret,
+  decryptSecret,
+  maskSecret,
+  isMaskedValue
+} = require('./utils/crypto');
 const { normalizeMachineCode, isValidMachineCode, deduplicateItemsByCode } = require('./utils/dedup');
 const { inspectMedia } = require('./services/mediaFilter');
 const {
@@ -252,7 +259,8 @@ app.get('/u/:username', async (req, res) => {
     </div>
     <section id="bioGrid" class="grid ${isSingle ? 'is-single' : ''}">${cardsHtml}</section>
     <footer class="bio-footer">
-      Powered by <a href="/" style="color:var(--text);font-weight:600;text-decoration:none;">AutoBiz AI</a>
+      <img src="/icons/icon.svg" alt="AutoBiz AI" width="18" height="18" style="vertical-align:middle;margin-right:6px;" />
+      Được vận hành và bảo chứng minh bạch bởi <a href="/" style="color:var(--text);font-weight:700;text-decoration:none;">AUTOBIZ AI</a>
     </footer>
   </main>
   <script>
@@ -331,6 +339,16 @@ function getLoginRateKey(req) {
   return `${ip}::${ident}`;
 }
 
+function getCookieOptions(maxAge) {
+  return {
+    maxAge,
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: runtime.IS_SERVERLESS,
+    path: '/'
+  };
+}
+
 app.post('/api/auth/login', (req, res) => {
   const rateKey = getLoginRateKey(req);
   const now = Date.now();
@@ -359,21 +377,13 @@ app.post('/api/auth/login', (req, res) => {
 
   loginFailTracker.delete(rateKey);
   const token = authService.signToken(user);
-  res.cookie(authService.SESSION_COOKIE_NAME, token, {
-    maxAge: authService.TOKEN_TTL_MS,
-    httpOnly: true,
-    sameSite: 'Lax',
-    path: '/'
-  });
+  res.cookie(authService.SESSION_COOKIE_NAME, token, getCookieOptions(authService.TOKEN_TTL_MS));
   res.json({ success: true, token, user });
 });
 
-app.post('/api/auth/profile', (req, res) => {
+app.post('/api/auth/profile', authService.requireAuth, (req, res) => {
   try {
     const username = req.authUser?.username;
-    if (!username || req.authUser?.isDefaultWorkspace) {
-      return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập để cập nhật hồ sơ.' });
-    }
     const updated = authService.updateUserProfile(username, req.body || {});
     if (!updated) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy tài khoản.' });
@@ -386,27 +396,31 @@ app.post('/api/auth/profile', (req, res) => {
       exp: Date.now() + authService.TOKEN_TTL_MS
     };
     const token = authService.signToken(userPayload);
-    res.cookie(authService.SESSION_COOKIE_NAME, token, {
-      maxAge: authService.TOKEN_TTL_MS,
-      httpOnly: true,
-      sameSite: 'Lax',
-      path: '/'
-    });
+    res.cookie(authService.SESSION_COOKIE_NAME, token, getCookieOptions(authService.TOKEN_TTL_MS));
     res.json({ success: true, user: userPayload, message: 'Đã cập nhật hồ sơ cá nhân thành công!' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
 });
 
-app.post('/api/auth/change-password', (req, res) => {
+app.post('/api/auth/change-password', authService.requireAuth, (req, res) => {
   try {
     const username = req.authUser?.username;
-    if (!username || req.authUser?.isDefaultWorkspace) {
-      return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập để đổi mật khẩu.' });
-    }
     const { currentPassword, newPassword } = req.body || {};
     authService.changeUserPassword(username, { currentPassword, newPassword });
     res.json({ success: true, message: 'Đổi mật khẩu thành công! Mật khẩu mới đã được mã hóa an toàn.' });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+app.delete('/api/auth/me', authService.requireAuth, (req, res) => {
+  try {
+    const username = req.authUser?.username;
+    const { password } = req.body || {};
+    const result = authService.deleteAccountCompletely(username, password);
+    res.clearCookie(authService.SESSION_COOKIE_NAME, { path: '/' });
+    res.json({ success: true, ...result, message: 'Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
   }
@@ -429,12 +443,7 @@ app.post('/api/auth/register', (req, res) => {
       exp: Date.now() + authService.TOKEN_TTL_MS
     };
     const token = authService.signToken(userPayload);
-    res.cookie(authService.SESSION_COOKIE_NAME, token, {
-      maxAge: authService.TOKEN_TTL_MS,
-      httpOnly: true,
-      sameSite: 'Lax',
-      path: '/'
-    });
+    res.cookie(authService.SESSION_COOKIE_NAME, token, getCookieOptions(authService.TOKEN_TTL_MS));
     res.status(201).json({
       success: true,
       token,
@@ -447,12 +456,9 @@ app.post('/api/auth/register', (req, res) => {
 });
 
 // Onboarding Survey: Configure Workspace Stream (Chủ shop có CTV vs CTV Độc lập)
-app.post('/api/auth/onboarding', (req, res) => {
+app.post('/api/auth/onboarding', authService.requireAuth, (req, res) => {
   try {
     const username = req.authUser?.username;
-    if (!username) {
-      return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập trước khi thiết lập hồ sơ.' });
-    }
     const { persona, hasAffiliates } = req.body || {};
     const updated = authService.setOnboardingPersona(username, { persona, hasAffiliates });
     if (!updated) {
@@ -469,12 +475,7 @@ app.post('/api/auth/onboarding', (req, res) => {
       exp: Date.now() + authService.TOKEN_TTL_MS
     };
     const token = authService.signToken(userPayload);
-    res.cookie(authService.SESSION_COOKIE_NAME, token, {
-      maxAge: authService.TOKEN_TTL_MS,
-      httpOnly: true,
-      sameSite: 'Lax',
-      path: '/'
-    });
+    res.cookie(authService.SESSION_COOKIE_NAME, token, getCookieOptions(authService.TOKEN_TTL_MS));
     res.json({
       success: true,
       token,
@@ -484,7 +485,7 @@ app.post('/api/auth/onboarding', (req, res) => {
         : 'Đã chuyển sang Không gian làm việc: Chủ Shop & Quản Lý Mạng Lưới CTV!'
     });
   } catch (error) {
-    res.status(500).json({ success: false, error: error.message });
+    res.status(error.statusCode || 500).json({ success: false, error: error.message });
   }
 });
 
@@ -526,9 +527,6 @@ app.post('/api/users', authService.requireAdmin, (req, res) => {
 });
 
 app.patch('/api/users/:username', authService.requireAdmin, (req, res) => {
-  if (req.authUser?.isDefaultWorkspace) {
-    return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập tài khoản Quản trị / Chủ shop.' });
-  }
   const targetName = String(req.params.username || '').trim().toLowerCase();
   const existingList = authService.listUsers('superadmin');
   const targetUser = existingList.find((u) => u.username.toLowerCase() === targetName);
@@ -537,22 +535,28 @@ app.patch('/api/users/:username', authService.requireAdmin, (req, res) => {
   }
 
   if (req.authUser.role !== 'superadmin') {
-    if (targetUser.role !== 'ctv' || (req.body?.role && req.body.role !== 'ctv')) {
+    const actorName = String(req.authUser.username || '').toLowerCase();
+    const targetShop = String(targetUser.shopOwner || '').toLowerCase();
+    const isMyShopCtv = actorName === 'admin'
+      ? (!targetShop || targetShop === 'admin')
+      : targetShop === actorName;
+    if (targetUser.role !== 'ctv' || !isMyShopCtv || (req.body?.role && req.body.role !== 'ctv')) {
       return res.status(403).json({
         success: false,
-        error: 'Chỉ Admin Tổng mới có quyền điều chỉnh vai trò Chủ shop / Admin hoặc nâng quyền.'
+        error: 'Phân quyền: Chủ shop chỉ được điều chỉnh CTV thuộc cửa hàng của mình.'
       });
     }
   }
 
-  const updated = authService.updateUser(targetName, req.body || {});
-  res.json({ success: true, user: updated, message: `Đã cập nhật phân quyền cho ${updated.username}.` });
+  try {
+    const updated = authService.updateUser(targetName, req.body || {});
+    res.json({ success: true, user: updated, message: `Đã cập nhật phân quyền cho ${updated.username}.` });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
 });
 
 app.delete('/api/users/:username', authService.requireAdmin, (req, res) => {
-  if (req.authUser?.isDefaultWorkspace) {
-    return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập tài khoản Quản trị / Chủ shop.' });
-  }
   const targetName = String(req.params.username || '').trim().toLowerCase();
   if (req.authUser && targetName === String(req.authUser.username || '').toLowerCase()) {
     return res.status(400).json({ success: false, error: 'Không thể tự xóa tài khoản đang đăng nhập.' });
@@ -562,11 +566,18 @@ app.delete('/api/users/:username', authService.requireAdmin, (req, res) => {
   if (!targetUser) {
     return res.status(404).json({ success: false, error: 'Không tìm thấy tài khoản.' });
   }
-  if (req.authUser.role !== 'superadmin' && targetUser.role !== 'ctv') {
-    return res.status(403).json({
-      success: false,
-      error: 'Chỉ Admin Tổng mới có quyền xóa tài khoản Chủ shop hoặc Admin.'
-    });
+  if (req.authUser.role !== 'superadmin') {
+    const actorName = String(req.authUser.username || '').toLowerCase();
+    const targetShop = String(targetUser.shopOwner || '').toLowerCase();
+    const isMyShopCtv = actorName === 'admin'
+      ? (!targetShop || targetShop === 'admin')
+      : targetShop === actorName;
+    if (targetUser.role !== 'ctv' || !isMyShopCtv) {
+      return res.status(403).json({
+        success: false,
+        error: 'Phân quyền: Chủ shop chỉ được xóa CTV thuộc cửa hàng của mình.'
+      });
+    }
   }
   const result = authService.deleteUser(targetName);
   if (!result.deleted) {
@@ -575,10 +586,50 @@ app.delete('/api/users/:username', authService.requireAdmin, (req, res) => {
   res.json({ success: true, message: `Đã xóa tài khoản ${targetName}.` });
 });
 
+function decryptSettingsSecrets(obj = {}) {
+  const out = { ...obj };
+  for (const k of SECRET_SETTING_KEYS) {
+    if (out[k]) out[k] = decryptSecret(out[k]);
+  }
+  return out;
+}
+
+function sanitizeSettingsForClient(settings = {}) {
+  const out = { ...settings };
+  const configuredSecrets = {};
+  for (const k of SECRET_SETTING_KEYS) {
+    const raw = out[k] || '';
+    const decrypted = decryptSecret(raw);
+    configuredSecrets[k] = Boolean(decrypted);
+    out[k] = maskSecret(decrypted);
+  }
+  out.configuredSecrets = configuredSecrets;
+  return out;
+}
+
+function mergeSecretUpdates(existingObj = {}, incomingObj = {}) {
+  const merged = { ...existingObj, ...incomingObj };
+  for (const k of SECRET_SETTING_KEYS) {
+    if (!(k in incomingObj)) {
+      if (existingObj[k]) merged[k] = encryptSecret(decryptSecret(existingObj[k]));
+      continue;
+    }
+    const nextVal = incomingObj[k];
+    if (isMaskedValue(nextVal)) {
+      merged[k] = existingObj[k] ? encryptSecret(decryptSecret(existingObj[k])) : '';
+    } else if (nextVal === '' || nextVal === null) {
+      merged[k] = '';
+    } else if (typeof nextVal === 'string') {
+      merged[k] = encryptSecret(nextVal.trim());
+    }
+  }
+  return merged;
+}
+
 // Helper: Per-user settings stored cleanly in Supabase Postgres (via runtime user_settings.json)
 const USER_SETTINGS_FILE = 'user_settings.json';
 async function getEffectiveSettingsForUser(authUser) {
-  const globalSettings = await getSettings();
+  const globalSettings = decryptSettingsSecrets(await getSettings());
   const username = authUser?.username;
   if (!username || username === 'superadmin' || username === 'admin') {
     return {
@@ -594,7 +645,7 @@ async function getEffectiveSettingsForUser(authUser) {
     };
   }
   const allUserSettings = runtime.readJsonSafe(USER_SETTINGS_FILE, {});
-  const mine = (allUserSettings && allUserSettings[username]) || {};
+  const mine = decryptSettingsSecrets((allUserSettings && allUserSettings[username]) || {});
   return {
     fanpageName: mine.fanpageName || authUser.displayName || '',
     hotline: mine.hotline || authUser.hotline || '',
@@ -627,20 +678,21 @@ async function getEffectiveSettingsForUser(authUser) {
   };
 }
 
-// 1. Get current settings (Per-user for all logged-in accounts)
-app.get('/api/settings', async (req, res) => {
+// 1. Get current settings (Per-user for all logged-in accounts, secrets masked)
+app.get('/api/settings', authService.requireAuth, async (req, res) => {
   try {
     const settings = await getEffectiveSettingsForUser(req.authUser);
-    res.json(settings);
+    res.json(sanitizeSettingsForClient(settings));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
 // 1.1. Autonomous Cockpit Status Overview
-app.get('/api/cockpit/status', async (req, res) => {
+app.get('/api/cockpit/status', authService.requireAuth, async (req, res) => {
   try {
-    const posts = await getPosts();
+    const allPosts = await getPosts();
+    const posts = allPosts.filter((p) => canAccessPost(req.authUser, p));
     const queuedPosts = posts.filter(p => p.status === 'queued' || p.status === 'processing' || p.status === 'pending_media' || p.status === 'skipped_no_media');
     const historyPosts = posts.filter(p => p.status === 'posted');
     const templates = await dataPostService.getModelTemplates();
@@ -668,48 +720,51 @@ app.get('/api/cockpit/status', async (req, res) => {
   }
 });
 
-// 2. Update settings (Per-user persistence on Supabase Postgres)
-app.post('/api/settings', async (req, res) => {
+// 2. Update settings (Per-user persistence on Supabase Postgres, AES-256 encrypted tokens)
+app.post('/api/settings', authService.requireAuth, async (req, res) => {
   try {
     const username = req.authUser?.username;
-    const isGlobalOwner = !username || username === 'superadmin' || username === 'admin';
+    const isGlobalOwner = username === 'superadmin' || username === 'admin';
     if (isGlobalOwner) {
       const currentSettings = await getSettings();
-      const newSettings = { ...currentSettings, ...(req.body || {}) };
+      const newSettings = mergeSecretUpdates(currentSettings, req.body || {});
       await saveSettings(newSettings);
-      return res.json({ success: true, settings: newSettings, message: 'Đã lưu cấu hình thành công!' });
+      const effective = await getEffectiveSettingsForUser(req.authUser);
+      return res.json({ success: true, settings: sanitizeSettingsForClient(effective), message: 'Đã lưu cấu hình thành công (Token đã mã hóa AES-256)!' });
     }
     const allUserSettings = runtime.readJsonSafe(USER_SETTINGS_FILE, {});
     const currentMine = (allUserSettings && allUserSettings[username]) || {};
-    const updatedMine = { ...currentMine, ...(req.body || {}), updatedAt: new Date().toISOString() };
-    allUserSettings[username] = updatedMine;
+    const mergedMine = mergeSecretUpdates(currentMine, req.body || {});
+    mergedMine.updatedAt = new Date().toISOString();
+    allUserSettings[username] = mergedMine;
     runtime.writeJsonSafe(USER_SETTINGS_FILE, allUserSettings);
-    return res.json({ success: true, settings: updatedMine, message: 'Đã lưu cấu hình cá nhân thành công!' });
+    const effective = await getEffectiveSettingsForUser(req.authUser);
+    return res.json({ success: true, settings: sanitizeSettingsForClient(effective), message: 'Đã lưu cấu hình cá nhân thành công (Token đã mã hóa AES-256)!' });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
 // 3. Test Facebook Page Connection
-app.post('/api/test-fb', async (req, res) => {
+app.post('/api/test-fb', authService.requireAuth, async (req, res) => {
   try {
     const settings = await getEffectiveSettingsForUser(req.authUser);
     const pageId = req.body.fanpageId || settings.fanpageId;
-    const token = req.body.facebookPageToken || settings.facebookPageToken;
+    const token = isMaskedValue(req.body.facebookPageToken) ? settings.facebookPageToken : (req.body.facebookPageToken || settings.facebookPageToken);
 
     const result = await verifyPageToken(pageId, token);
-    res.json(result);
+    res.json({ success: Boolean(result && result.valid), ...result });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
 // 3.0. Test Instagram Business Connection
-app.post('/api/test-instagram', async (req, res) => {
+app.post('/api/test-instagram', authService.requireAuth, async (req, res) => {
   try {
     const settings = await getEffectiveSettingsForUser(req.authUser);
     const igAccountId = req.body.instagramAccountId || settings.instagramAccountId;
-    const igAccessToken = req.body.instagramAccessToken || settings.instagramAccessToken;
+    const igAccessToken = isMaskedValue(req.body.instagramAccessToken) ? settings.instagramAccessToken : (req.body.instagramAccessToken || settings.instagramAccessToken);
     const result = await verifyInstagramConnection(igAccountId, igAccessToken);
     res.json(result);
   } catch (error) {
@@ -718,10 +773,12 @@ app.post('/api/test-instagram', async (req, res) => {
 });
 
 // 3.1. Test Email Connection
-app.post('/api/test-email', async (req, res) => {
+app.post('/api/test-email', authService.requireAdmin, async (req, res) => {
   try {
-    const currentSettings = await getSettings();
-    const testConfig = { ...currentSettings, ...req.body };
+    const currentSettings = await getEffectiveSettingsForUser(req.authUser);
+    const bodyCopy = { ...(req.body || {}) };
+    if (isMaskedValue(bodyCopy.smtpPass)) delete bodyCopy.smtpPass;
+    const testConfig = { ...currentSettings, ...bodyCopy };
     const result = await sendTestEmail(testConfig);
     res.json(result);
   } catch (error) {
@@ -729,13 +786,15 @@ app.post('/api/test-email', async (req, res) => {
   }
 });
 
-// 3.2. Telegram Webhook (Processes updates from Telegram)
+// 3.2. Telegram Webhook (Processes updates from Telegram before returning on Serverless)
 app.post('/api/telegram-webhook', async (req, res) => {
-  // Respond 200 immediately to Telegram so webhook never times out
-  res.status(200).json({ ok: true });
+  const tgSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (tgSecret && req.headers['x-telegram-bot-api-secret-token'] !== tgSecret) {
+    return res.status(401).json({ ok: false, error: 'Invalid Telegram secret token' });
+  }
 
   try {
-    const settings = await getSettings();
+    const settings = decryptSettingsSecrets(await getSettings());
     await handleTelegramUpdate(req.body, settings, {
       getPosts,
       savePosts,
@@ -745,13 +804,16 @@ app.post('/api/telegram-webhook', async (req, res) => {
   } catch (err) {
     console.error('[Server] Telegram Webhook Error:', err);
   }
+  return res.status(200).json({ ok: true });
 });
 
 // 3.3. Setup Telegram Webhook
-app.post('/api/telegram/setup-webhook', async (req, res) => {
+app.post('/api/telegram/setup-webhook', authService.requireAdmin, async (req, res) => {
   try {
-    const settings = await getSettings();
-    const token = req.body.telegramBotToken || settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN;
+    const settings = await getEffectiveSettingsForUser(req.authUser);
+    const token = isMaskedValue(req.body.telegramBotToken)
+      ? (settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN)
+      : (req.body.telegramBotToken || settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN);
     if (!token) {
       return res.status(400).json({ success: false, error: 'Chưa có Telegram Bot Token. Vui lòng nhập token trước.' });
     }
@@ -774,10 +836,12 @@ app.post('/api/telegram/setup-webhook', async (req, res) => {
 });
 
 // 3.4. Test Telegram Message
-app.post('/api/telegram/test-message', async (req, res) => {
+app.post('/api/telegram/test-message', authService.requireAdmin, async (req, res) => {
   try {
-    const settings = await getSettings();
-    const token = req.body.telegramBotToken || settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN;
+    const settings = await getEffectiveSettingsForUser(req.authUser);
+    const token = isMaskedValue(req.body.telegramBotToken)
+      ? (settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN)
+      : (req.body.telegramBotToken || settings.telegramBotToken || process.env.TELEGRAM_BOT_TOKEN);
     const chatId = req.body.telegramChatId || settings.telegramChatId || process.env.TELEGRAM_CHAT_ID;
 
     if (!token || !chatId) {
@@ -785,21 +849,17 @@ app.post('/api/telegram/test-message', async (req, res) => {
     }
 
     const testText = `
-🔔 <b>XIN CHÀO ANH VƯƠNG GIA!</b>
+🔔 <b>THÔNG BÁO HỆ THỐNG AUTOBIZ AI</b>
 ────────────────────────
-Đây là tin nhắn thử nghiệm từ hệ thống <b>Laptop Vương Gia Autopost</b>.
+Đây là tin nhắn thử nghiệm từ hệ thống <b>AutoBiz AI</b>.
 Kết nối giữa Telegram Bot và Fanpage đã sẵn sàng 100%!
-
-Từ bây giờ anh có thể:
-1️⃣ Chọn 1 video + nhiều ảnh, dán bài Zalo vào Chú thích và gửi vào đây.
-2️⃣ Bấm <b>[⚡ Đăng ngay]</b> khi muốn xuất bản tức thì.
 ────────────────────────
     `.trim();
 
     await sendTelegramMessage(token, chatId, testText, {
       reply_markup: {
         inline_keyboard: [
-          [{ text: '🌐 Mở Dashboard Web', url: 'https://auto-post-fanpage-coral.vercel.app' }]
+          [{ text: '🌐 Mở Dashboard Web', url: 'https://autobiz-ai-seven.vercel.app' }]
         ]
       }
     });
@@ -811,10 +871,10 @@ Từ bây giờ anh có thể:
 });
 
 // 4. AI Generate Post Content (Omni-Channel & Multi-Category AutoBiz AI Engine)
-app.post('/api/generate-content', async (req, res) => {
+app.post('/api/generate-content', authService.requireAuth, async (req, res) => {
   try {
     const { rawText, customPrice, imageBase64, category, channel, affiliateUrl, campaign } = req.body;
-    const settings = await getSettings();
+    const settings = await getEffectiveSettingsForUser(req.authUser);
 
     const result = await generatePostWithGemini(rawText, settings, customPrice, imageBase64, {
       category: category || 'auto',
@@ -828,18 +888,18 @@ app.post('/api/generate-content', async (req, res) => {
   }
 });
 
-// 4a. Omni-Channel 4-in-1 Generator (Used by Chrome Extension v2.0 & Studio)
-app.post('/api/ai/omni-generate', async (req, res) => {
+// 4a. Omni-Channel 5-in-1 Generator (Used by Chrome Extension v2.0 & Studio)
+app.post('/api/ai/omni-generate', authService.requireAuth, async (req, res) => {
   try {
     const { rawText, customPrice, category, affiliateUrl, campaign, channels: requestedChannels } = req.body;
     if (!rawText) {
       return res.status(400).json({ success: false, error: 'Vui lòng cung cấp nội dung hoặc tên sản phẩm.' });
     }
-    const settings = await getSettings();
+    const settings = await getEffectiveSettingsForUser(req.authUser);
     const enabledMap = settings.enabledChannels || {};
     const baseChannels = Array.isArray(requestedChannels) && requestedChannels.length
       ? requestedChannels
-      : ['facebook', 'tiktok', 'zalo', 'shopee'];
+      : ['facebook', 'instagram', 'tiktok', 'zalo', 'shopee'];
     const targetChannels = baseChannels.filter((ch) => enabledMap[ch] !== false);
     if (targetChannels.length === 0) {
       return res.status(400).json({ success: false, error: 'Tất cả kênh đang bị tắt trong Cài đặt. Vui lòng bật ít nhất 1 kênh.' });
@@ -947,7 +1007,7 @@ app.get('/r/:code', (req, res) => {
 });
 
 // Auto-Extract Product Info from Shopee / TikTok / Web URL
-app.post('/api/catalog/extract-url', async (req, res) => {
+app.post('/api/catalog/extract-url', authService.requireAuth, async (req, res) => {
   try {
     const { url } = req.body || {};
     const extracted = await urlExtractor.extractProductFromUrl(url);
@@ -958,14 +1018,14 @@ app.post('/api/catalog/extract-url', async (req, res) => {
 });
 
 // Multi-Category Product Catalog CRUD (Multi-tenant & KOC Independent Affiliate supported)
-app.get('/api/products', (req, res) => {
+app.get('/api/products', authService.requireAuth, (req, res) => {
   const { category, search } = req.query;
-  const user = req.authUser || {};
+  const user = req.authUser;
   const products = catalogService.listProducts({
     category,
     search,
     owner: user.username || null,
-    role: user.role || 'superadmin',
+    role: user.role,
     persona: user.persona || null,
     shopOwner: user.shopOwner || null
   });
@@ -974,7 +1034,7 @@ app.get('/api/products', (req, res) => {
 
 app.post('/api/products', authService.requireCatalogWrite, (req, res) => {
   try {
-    const owner = req.authUser?.username || 'superadmin';
+    const owner = req.authUser.username;
     const created = catalogService.createProduct({ ...(req.body || {}), owner });
     res.status(201).json({ success: true, product: created });
   } catch (error) {
@@ -985,19 +1045,23 @@ app.post('/api/products', authService.requireCatalogWrite, (req, res) => {
 app.put('/api/products/:id', authService.requireCatalogWrite, (req, res) => {
   const existing = catalogService.getProductById(req.params.id);
   if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy sản phẩm.' });
-  const user = req.authUser || {};
+  const user = req.authUser;
   const isOwner = existing.owner === user.username || (!existing.owner && user.username === 'admin');
   if (user.role !== 'superadmin' && !isOwner) {
     return res.status(403).json({ success: false, error: 'Bạn chỉ có thể chỉnh sửa sản phẩm của chính mình.' });
   }
-  const updated = catalogService.updateProduct(req.params.id, req.body || {});
-  res.json({ success: true, product: updated });
+  try {
+    const updated = catalogService.updateProduct(req.params.id, req.body || {});
+    res.json({ success: true, product: updated });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
 });
 
 app.delete('/api/products/:id', authService.requireCatalogWrite, (req, res) => {
   const existing = catalogService.getProductById(req.params.id);
   if (!existing) return res.status(404).json({ success: false, error: 'Không tìm thấy sản phẩm.' });
-  const user = req.authUser || {};
+  const user = req.authUser;
   const isOwner = existing.owner === user.username || (!existing.owner && user.username === 'admin');
   if (user.role !== 'superadmin' && !isOwner) {
     return res.status(403).json({ success: false, error: 'Bạn chỉ có thể xóa sản phẩm của chính mình.' });
@@ -1007,24 +1071,24 @@ app.delete('/api/products/:id', authService.requireCatalogWrite, (req, res) => {
 });
 
 // Affiliate Shortlink Management & FinTech Analytics (Multi-tenant scoped by role & owner)
-app.get('/api/affiliate/links', (req, res) => {
-  const user = req.authUser || {};
+app.get('/api/affiliate/links', authService.requireAuth, (req, res) => {
+  const user = req.authUser;
   const subIdScope = user.role === 'ctv' ? user.subId : null;
   const links = affiliateService.listAffiliateLinks({
     subId: subIdScope,
     owner: user.username || null,
-    role: user.role || 'superadmin'
+    role: user.role
   });
-  res.json({ success: true, total: links.length, links, role: user.role || 'superadmin', subIdScope });
+  res.json({ success: true, total: links.length, links, role: user.role, subIdScope });
 });
 
-app.post('/api/affiliate/shorten', (req, res) => {
+app.post('/api/affiliate/shorten', authService.requireAuth, (req, res) => {
   try {
     const { baseUrl, productId, productName, priceRetail, commissionRate, channel, campaign, subId } = req.body || {};
     if (!baseUrl) {
       return res.status(400).json({ success: false, error: 'Vui lòng cung cấp baseUrl.' });
     }
-    const user = req.authUser || {};
+    const user = req.authUser;
     const effectiveSubId = user.role === 'ctv'
       ? (user.subId || user.username)
       : (subId || user.username || 'vuonggia');
@@ -1037,11 +1101,11 @@ app.post('/api/affiliate/shorten', (req, res) => {
       channel,
       campaign,
       subId: effectiveSubId,
-      owner: user.username || 'superadmin',
+      owner: user.username,
       shopOwner: user.shopOwner || null
     });
     const host = req.get('host') || `localhost:${PORT}`;
-    const protocol = req.protocol || 'http';
+    const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
     res.status(201).json({
       success: true,
       shortUrl: `${protocol}://${host}/r/${entry.shortCode}`,
@@ -1054,30 +1118,39 @@ app.post('/api/affiliate/shorten', (req, res) => {
 });
 
 app.patch('/api/affiliate/links/:shortCode', authService.requireAdmin, (req, res) => {
-  if (req.authUser?.isDefaultWorkspace) {
-    return res.status(401).json({ success: false, error: 'Vui lòng đăng nhập tài khoản Quản trị / Chủ shop.' });
-  }
-  const updated = affiliateService.updateShortLinkTarget(req.params.shortCode, req.body || {});
-  if (!updated) {
+  const user = req.authUser;
+  const links = affiliateService.listAffiliateLinks({ role: 'superadmin' });
+  const target = links.find((l) => l.shortCode.toLowerCase() === String(req.params.shortCode || '').toLowerCase());
+  if (!target) {
     return res.status(404).json({ success: false, error: 'Không tìm thấy mã shortlink.' });
   }
+  if (user.role !== 'superadmin') {
+    const uName = String(user.username || '').toLowerCase();
+    const lOwner = String(target.owner || '').toLowerCase();
+    const lShop = String(target.shopOwner || '').toLowerCase();
+    const allowed = lOwner === uName || lShop === uName || (uName === 'admin' && (!lOwner || lOwner === 'admin'));
+    if (!allowed) {
+      return res.status(403).json({ success: false, error: 'Bạn chỉ có thể chỉnh sửa shortlink thuộc Shop của mình.' });
+    }
+  }
+  const updated = affiliateService.updateShortLinkTarget(req.params.shortCode, req.body || {});
   res.json({ success: true, link: updated });
 });
 
-app.get('/api/analytics/summary', async (req, res) => {
-  const user = req.authUser || {};
+app.get('/api/analytics/summary', authService.requireAuth, async (req, res) => {
+  const user = req.authUser;
   const settings = await getEffectiveSettingsForUser(user);
   const strictConfirmedOnly = settings.strictConfirmedOnly !== false;
   const subIdScope = user.role === 'ctv' ? user.subId : null;
   const baseSummary = affiliateService.getAnalyticsSummary({
     subId: subIdScope,
     owner: user.username || null,
-    role: user.role || 'superadmin',
+    role: user.role,
     strictConfirmedOnly
   });
   const totalProducts = catalogService.listProducts({
     owner: user.username || null,
-    role: user.role || 'superadmin',
+    role: user.role,
     persona: user.persona || null,
     shopOwner: user.shopOwner || null
   }).length;
@@ -1085,7 +1158,7 @@ app.get('/api/analytics/summary', async (req, res) => {
     ...baseSummary,
     totalProducts,
     totalEstimatedCommission: baseSummary.totalEstimatedCommission,
-    roleScope: user.role || 'superadmin',
+    roleScope: user.role,
     subIdScope
   };
   res.json({ success: true, summary });
@@ -1099,7 +1172,7 @@ app.get('/api/orders/import-template', (req, res) => {
 });
 
 // Import Real Orders from Shopee / TikTok / POS (.CSV or .XLSX)
-app.post('/api/orders/import', upload.single('file'), async (req, res) => {
+app.post('/api/orders/import', authService.requireAdmin, upload.single('file'), async (req, res) => {
   try {
     let fileBuffer = req.file?.buffer || null;
     let filename = req.file?.originalname || 'orders.csv';
@@ -1141,7 +1214,7 @@ app.post('/api/affiliate/record-order', authService.requireAdmin, (req, res) => 
 // Automated Order Webhook (Pancake / Sapo / Haravan / Shopee Sync)
 app.post('/api/webhooks/order', async (req, res) => {
   try {
-    const settings = await getSettings();
+    const settings = decryptSettingsSecrets(await getSettings());
     const expectedSecret = process.env.WEBHOOK_SECRET || settings.webhookSecret || 'autobiz_wh_secret_2026';
     const providedSecret = String(req.headers['x-webhook-secret'] || req.body?.secret || '').trim();
     if (!providedSecret || providedSecret !== expectedSecret) {
@@ -1166,7 +1239,7 @@ app.get('/api/webhooks/logs', authService.requireAdmin, (req, res) => {
 });
 
 // Payouts & VietQR Commission Reconciliation APIs
-app.get('/api/payouts', (req, res) => {
+app.get('/api/payouts', authService.requireAuth, (req, res) => {
   try {
     const data = payoutsService.listPayoutsForUser(req.authUser);
     res.json({ success: true, banks: payoutsService.SUPPORTED_BANKS, minAmount: payoutsService.MIN_PAYOUT_AMOUNT, ...data });
@@ -1175,7 +1248,7 @@ app.get('/api/payouts', (req, res) => {
   }
 });
 
-app.post('/api/payouts', (req, res) => {
+app.post('/api/payouts', authService.requireAuth, (req, res) => {
   try {
     const created = payoutsService.createPayoutRequest(req.authUser, req.body || {});
     res.status(201).json({
@@ -1234,8 +1307,8 @@ app.post('/api/demo/clear', authService.requireAdmin, (req, res) => {
   }
 });
 
-// Phase 2: Omni-Channel Dispatch Hub (Facebook + TikTok + Zalo + Shopee)
-app.post('/api/autobiz/dispatch', async (req, res) => {
+// Phase 2: Omni-Channel Dispatch Hub (Facebook + Instagram + TikTok + Zalo + Shopee)
+app.post('/api/autobiz/dispatch', authService.requireAuth, async (req, res) => {
   try {
     const settings = await getEffectiveSettingsForUser(req.authUser);
     const enabledMap = settings.enabledChannels || {};
@@ -1254,7 +1327,7 @@ app.post('/api/autobiz/dispatch', async (req, res) => {
 });
 
 // 5. Upload Media Files (Images / Videos - Up to 35 files)
-app.post('/api/upload-media', upload.array('files', 35), async (req, res) => {
+app.post('/api/upload-media', authService.requireAuth, upload.array('files', 35), async (req, res) => {
   try {
     const files = [];
     for (const f of (req.files || [])) {
@@ -1309,16 +1382,16 @@ app.post('/api/upload-media', upload.array('files', 35), async (req, res) => {
   }
 });
 
-// Route: Quick Upload Page for mobile 1-click photo upload from email
+// Route: Quick Upload fallback redirect to WebApp Workspace
 app.get('/quick-upload', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'quick-upload.html'));
+  res.redirect(302, '/app');
 });
 
 // Parse Excel Stock Table Image into structured items (with auto-deduplication)
-app.post('/api/parse-table', async (req, res) => {
+app.post('/api/parse-table', authService.requireAuth, async (req, res) => {
   try {
     const { imageBase64 } = req.body;
-    const settings = await getSettings();
+    const settings = await getEffectiveSettingsForUser(req.authUser);
     const rawItems = await parseStockTableFromImage(imageBase64, settings);
 
     // Auto-deduplicate parsed items: if duplicate machine codes exist in table/images, keep newest!
@@ -1336,26 +1409,35 @@ app.post('/api/parse-table', async (req, res) => {
   }
 });
 
+function canAccessPost(user, post) {
+  if (!user || !post) return false;
+  if (user.role === 'superadmin') return true;
+  const uName = String(user.username || '').toLowerCase();
+  const pOwner = String(post.owner || '').toLowerCase();
+  if (uName === 'admin') {
+    return !pOwner || pOwner === 'admin';
+  }
+  return pOwner === uName;
+}
+
 // Batch schedule multiple items from stock table (with auto-deduplication & old queue replacement)
-app.post('/api/batch-schedule', async (req, res) => {
+app.post('/api/batch-schedule', authService.requireAuth, async (req, res) => {
   try {
     const { items = [] } = req.body;
     if (items.length === 0) {
       return res.status(400).json({ success: false, error: 'Danh sách máy trống.' });
     }
 
-    // 1. Deduplicate inside the incoming items: if user selected duplicate codes, keep the newest one!
     const { dedupedItems } = deduplicateItemsByCode(items);
 
     let posts = await getPosts();
     const replacedCodes = [];
 
-    // 2. Check against existing queue: If any item code is already in queue (queued or pending_media),
-    // delete the old post so the new post replaces it cleanly!
     for (const item of dedupedItems) {
       const norm = normalizeMachineCode(item.machineCode);
       if (isValidMachineCode(norm)) {
-        const oldIndex = posts.findIndex(p => 
+        const oldIndex = posts.findIndex(p =>
+          canAccessPost(req.authUser, p) &&
           (p.status === 'queued' || p.status === 'pending_media' || p.status === 'skipped_no_media') &&
           normalizeMachineCode(p.machineCode) === norm
         );
@@ -1377,13 +1459,14 @@ app.post('/api/batch-schedule', async (req, res) => {
       const scheduledTime = slots[index] || (await getNextAvailableScheduleTime());
       const newPost = {
         id: 'post_' + (Date.now() + index),
+        owner: req.authUser.username,
         machineCode: (item.machineCode || 'MÁY').toUpperCase(),
         machineName: item.machineName || 'Laptop Nhật Bãi',
         content: item.postContent || '',
         price: item.price || '',
-        mediaFiles: [], // Starts empty, waiting for photos
+        mediaFiles: [],
         scheduledTime,
-        status: 'pending_media', // Waiting for media from email reminder
+        status: 'pending_media',
         mediaReminderSent: false,
         createdAt: new Date().toISOString()
       };
@@ -1415,11 +1498,14 @@ app.post('/api/batch-schedule', async (req, res) => {
 });
 
 // Get single post details
-app.get('/api/posts/:id', async (req, res) => {
+app.get('/api/posts/:id', authService.requireAuth, async (req, res) => {
   try {
     const posts = await getPosts();
     const post = posts.find(p => p.id === req.params.id);
     if (!post) return res.status(404).json({ error: 'Không tìm thấy bài viết.' });
+    if (!canAccessPost(req.authUser, post)) {
+      return res.status(403).json({ success: false, error: 'Bạn không có quyền xem bài viết của tài khoản khác.' });
+    }
     res.json(post);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -1427,11 +1513,14 @@ app.get('/api/posts/:id', async (req, res) => {
 });
 
 // Attach media to a post from Mobile Quick-Upload or Web (Up to 35 files)
-app.post('/api/posts/:id/attach-media', upload.array('files', 35), async (req, res) => {
+app.post('/api/posts/:id/attach-media', authService.requireAuth, upload.array('files', 35), async (req, res) => {
   try {
     const posts = await getPosts();
     const post = posts.find(p => p.id === req.params.id);
     if (!post) return res.status(404).json({ error: 'Không tìm thấy bài viết.' });
+    if (!canAccessPost(req.authUser, post)) {
+      return res.status(403).json({ success: false, error: 'Bạn không có quyền chỉnh sửa bài viết của tài khoản khác.' });
+    }
 
     const newFiles = [];
     for (const f of (req.files || [])) {
@@ -1505,11 +1594,14 @@ app.post('/api/posts/:id/attach-media', upload.array('files', 35), async (req, r
 });
 
 // Remove a media file from a post
-app.delete('/api/posts/:id/media/:filename', async (req, res) => {
+app.delete('/api/posts/:id/media/:filename', authService.requireAuth, async (req, res) => {
   try {
     const posts = await getPosts();
     const post = posts.find(p => p.id === req.params.id);
     if (!post) return res.status(404).json({ error: 'Không tìm thấy bài viết.' });
+    if (!canAccessPost(req.authUser, post)) {
+      return res.status(403).json({ success: false, error: 'Bạn không có quyền chỉnh sửa bài viết của tài khoản khác.' });
+    }
 
     if (post.mediaFiles) {
       post.mediaFiles = post.mediaFiles.filter(m => m.filename !== req.params.filename);
@@ -1523,7 +1615,7 @@ app.delete('/api/posts/:id/media/:filename', async (req, res) => {
 });
 
 // 6. Get Next Suggested Schedule Slot
-app.get('/api/next-slot', async (req, res) => {
+app.get('/api/next-slot', authService.requireAuth, async (req, res) => {
   try {
     const nextSlot = await getNextAvailableScheduleTime();
     res.json({ nextSlot });
@@ -1533,21 +1625,14 @@ app.get('/api/next-slot', async (req, res) => {
 });
 
 // 7. Get All Posts (Queued, Posted, Draft) - Multi-tenant filtered by owner
-app.get('/api/posts', async (req, res) => {
+app.get('/api/posts', authService.requireAuth, async (req, res) => {
   try {
     const posts = await getPosts();
-    const user = req.authUser || {};
-    if (!user.role || user.role === 'superadmin') {
+    const user = req.authUser;
+    if (user.role === 'superadmin') {
       return res.json(posts);
     }
-    const cleanOwner = String(user.username || '').toLowerCase();
-    const filtered = posts.filter((p) => {
-      const pOwner = String(p.owner || '').toLowerCase();
-      if (cleanOwner === 'admin') {
-        return !pOwner || pOwner === 'admin' || pOwner === 'superadmin';
-      }
-      return pOwner === cleanOwner;
-    });
+    const filtered = posts.filter((p) => canAccessPost(user, p));
     res.json(filtered);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -1555,7 +1640,7 @@ app.get('/api/posts', async (req, res) => {
 });
 
 // 8. Create or Schedule a Post (with auto-deduplication: replaces old post if same machine code is in queue)
-app.post('/api/posts', async (req, res) => {
+app.post('/api/posts', authService.requireAuth, async (req, res) => {
   try {
     const {
       machineCode,
@@ -1571,9 +1656,9 @@ app.post('/api/posts', async (req, res) => {
     const normCode = normalizeMachineCode(machineCode);
     let replacedOldPost = null;
 
-    // Auto-deduplication: Check if an existing queued post has the exact same machine code
     if (isValidMachineCode(normCode)) {
-      const oldIndex = posts.findIndex(p => 
+      const oldIndex = posts.findIndex(p =>
+        canAccessPost(req.authUser, p) &&
         (p.status === 'queued' || p.status === 'pending_media' || p.status === 'skipped_no_media') &&
         normalizeMachineCode(p.machineCode) === normCode
       );
@@ -1587,7 +1672,6 @@ app.post('/api/posts', async (req, res) => {
 
     const nextAvailableTime = await getNextAvailableScheduleTime();
 
-    // Strict Anti-Spam: Filter out any banned media (Zalo avatars, Excel spreadsheets, tiny images)
     const cleanedMedia = (mediaFiles || []).filter(m => {
       const url = typeof m === 'string' ? m : (m.url || '');
       const check = inspectMedia({ url });
@@ -1600,15 +1684,15 @@ app.post('/api/posts', async (req, res) => {
 
     const newPost = {
       id: 'post_' + Date.now(),
-      owner: req.authUser?.username || 'superadmin',
+      owner: req.authUser.username,
       machineCode: (machineCode || 'MÁY').toUpperCase(),
-      machineName: machineName || 'Laptop Nhật Bãi',
+      machineName: machineName || 'Sản phẩm Studio',
       content: content || '',
       price: price || '',
       mediaFiles: cleanedMedia,
       scheduledTime: publishImmediately ? new Date().toISOString() : (scheduledTime || nextAvailableTime),
       status: publishImmediately ? 'processing' : (cleanedMedia.length === 0 ? 'pending_media' : 'queued'),
-      notes: cleanedMedia.length === 0 ? 'Chờ bổ sung ảnh máy thật (đã lọc bỏ ảnh đại diện/bảng tính).' : undefined,
+      notes: cleanedMedia.length === 0 ? 'Chờ bổ sung ảnh sản phẩm thật (đã lọc bỏ ảnh đại diện/bảng tính).' : undefined,
       createdAt: new Date().toISOString()
     };
 
@@ -1616,18 +1700,15 @@ app.post('/api/posts', async (req, res) => {
       posts.unshift(newPost);
       await savePosts(posts);
       await upsertPostToDb(newPost);
-      // Run immediately
-      executePost(newPost).then(async (executedPost) => {
-        console.log(`[Instant Post] Hoàn tất đăng ngay bài ${newPost.id}`);
-        await upsertPostToDb(executedPost);
-      });
+      const executedPost = await executePost(newPost);
+      await upsertPostToDb(executedPost);
       return res.json({
-        success: true,
-        post: newPost,
+        success: executedPost.status !== 'failed',
+        post: executedPost,
         replacedOldPost: !!replacedOldPost,
-        message: replacedOldPost
-          ? `Đã đăng ngay mã #${newPost.machineCode}! (Đã tự động xóa bài cũ trùng mã trong hàng đợi)`
-          : 'Đang tiến hành đăng bài lên Fanpage...'
+        message: executedPost.status === 'failed'
+          ? (executedPost.errorMessage || 'Lỗi đăng bài lên Fanpage')
+          : 'Đã xuất bản bài viết lên Fanpage!'
       });
     } else {
       posts.unshift(newPost);
@@ -1647,22 +1728,23 @@ app.post('/api/posts', async (req, res) => {
   }
 });
 
-// 8.1. Dedicated 1-Click Push from Chrome Extension (Zalo Web)
-app.post('/api/extension/push-post', async (req, res) => {
+// 8.1. Dedicated 1-Click Push from Chrome Extension (Zalo Web — Fanpage Only)
+app.post('/api/extension/push-post', authService.requireAuth, async (req, res) => {
   try {
-    const { rawText, mediaUrls = [], publishImmediately = false, customPrice = '', target = 'fanpage' } = req.body;
+    const { rawText, mediaUrls = [], publishImmediately = false, customPrice = '' } = req.body;
+    const target = 'fanpage'; // Chỉ đăng Fanpage qua Meta Graph API (không đăng Facebook cá nhân)
     if (!rawText && (!mediaUrls || mediaUrls.length === 0)) {
       return res.status(400).json({ success: false, error: 'Thiếu nội dung hoặc ảnh/video từ Zalo.' });
     }
 
-    const settings = await getSettings();
+    const settings = await getEffectiveSettingsForUser(req.authUser);
 
     // 1. AI or Fallback parse post content
-    const textToParse = rawText || 'Laptop xách tay Nhật Bản chính hãng';
+    const textToParse = rawText || 'Sản phẩm chính hãng trên AutoBiz AI';
     const generated = await generatePostWithGemini(textToParse, settings, customPrice);
 
     const finalCode = generated.machineCode || extractExplicitMachineCode(textToParse) || String(Date.now()).slice(-4);
-    const finalName = generated.machineName || `Laptop #${finalCode}`;
+    const finalName = generated.parsedProduct?.name || generated.machineName || `Sản phẩm #${finalCode}`;
 
     // 2. Download media URLs or decode base64 and upload directly to Supabase Storage
     const uploadedMediaFiles = [];
@@ -1676,6 +1758,7 @@ app.post('/api/extension/push-post', async (req, res) => {
           let buffer;
           let mime = 'image/jpeg';
           let ext = '.jpg';
+          let isVideo = false;
 
           // A. Handle Base64 Data URLs (from browser blobs)
           if (mUrl.startsWith('data:')) {
@@ -1683,12 +1766,16 @@ app.post('/api/extension/push-post', async (req, res) => {
             if (matches) {
               mime = matches[1];
               buffer = Buffer.from(matches[2], 'base64');
-              const isVideo = mime.startsWith('video/');
+              isVideo = mime.startsWith('video/');
               ext = isVideo ? '.mp4' : (mime.includes('png') ? '.png' : '.jpg');
             } else {
               continue;
             }
           } else if (mUrl.startsWith('http')) {
+            if (!urlExtractor.isSafeExternalUrl(mUrl)) {
+              console.warn(`[Extension] 🚫 Chặn URL nội bộ/không hợp lệ: ${mUrl}`);
+              continue;
+            }
             // B. Handle HTTP / HTTPS direct CDN URLs
             const mediaRes = await axios.get(mUrl, {
               responseType: 'arraybuffer',
@@ -1700,7 +1787,7 @@ app.post('/api/extension/push-post', async (req, res) => {
             });
             buffer = Buffer.from(mediaRes.data);
             const contentType = mediaRes.headers['content-type'] || '';
-            const isVideo = contentType.startsWith('video/') || /\.(mp4|mov|avi)$/i.test(mUrl);
+            isVideo = contentType.startsWith('video/') || /\.(mp4|mov|avi)$/i.test(mUrl);
             ext = isVideo ? '.mp4' : '.jpg';
             mime = isVideo ? 'video/mp4' : 'image/jpeg';
           } else {
@@ -1740,17 +1827,18 @@ app.post('/api/extension/push-post', async (req, res) => {
       }
     }
 
-    // 3. Build Post Object
+    // 3. Build Post Object (Fanpage Only)
     const scheduledTime = await getNextAvailableScheduleTime();
     const newPost = {
       id: `post_${Date.now()}`,
+      owner: req.authUser.username,
       machineCode: finalCode,
       machineName: finalName,
       content: generated.content,
-      price: generated.price || customPrice || '',
+      price: generated.parsedProduct?.price || generated.price || customPrice || '',
       mediaFiles: uploadedMediaFiles,
       scheduledTime: scheduledTime,
-      status: target === 'personal' ? 'personal_draft' : (uploadedMediaFiles.length > 0 ? 'queued' : 'pending_media'),
+      status: uploadedMediaFiles.length > 0 ? 'queued' : 'pending_media',
       targetChannel: target,
       mediaReminderSent: false,
       cloudLink: null,
@@ -1761,7 +1849,7 @@ app.post('/api/extension/push-post', async (req, res) => {
       fbPostId: null,
       fbPostUrl: null,
       isSimulation: false,
-      lastMessage: `Được tạo bởi Zalo Extension (Chế độ: ${target})`
+      lastMessage: 'Được tạo bởi AutoBiz Extension (Fanpage)'
     };
 
     // 4. Save to Posts list & Supabase DB
@@ -1770,49 +1858,9 @@ app.post('/api/extension/push-post', async (req, res) => {
     await savePosts(posts);
     await upsertPostToDb(newPost);
 
-    // 5. Handle Target: PERSONAL (Chỉ đăng trang cá nhân)
-    if (target === 'personal') {
-      return res.json({
-        success: true,
-        target: 'personal',
-        post: newPost,
-        message: `Đã chuẩn bị xong bài viết #${finalCode} kèm ${uploadedMediaFiles.length} ảnh HD cho Trang Cá Nhân!`
-      });
-    }
-
-    // 6. Handle Target: BOTH (Đăng Fanpage ngay + Chuẩn bị link chia sẻ Trang Cá Nhân)
-    if (target === 'both') {
-      console.log(`[Extension] 🚀 Đang tiến hành đăng kép Fanpage + Cá nhân cho bài [${newPost.id}]...`);
-      const published = await executePost(newPost);
-      await upsertPostToDb(published);
-
-      if (published.status === 'failed') {
-        return res.status(500).json({
-          success: false,
-          target: 'both',
-          post: published,
-          error: published.errorMessage || 'Lỗi xuất bản Fanpage khi đăng kép',
-          message: published.errorMessage || 'Lỗi xuất bản Fanpage khi đăng kép'
-        });
-      }
-
-      const shareUrl = published.fbPostUrl
-        ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(published.fbPostUrl)}`
-        : null;
-
-      return res.json({
-        success: true,
-        target: 'both',
-        post: published,
-        fbPostUrl: published.fbPostUrl,
-        shareUrl: shareUrl,
-        message: 'Đã xuất bản thành công lên Fanpage và sẵn sàng chia sẻ lên Trang Cá Nhân!'
-      });
-    }
-
-    // 7. Handle Target: FANPAGE (Đăng ngay hoặc lên lịch)
+    // 5. Handle Target: FANPAGE (Đăng ngay hoặc lên lịch)
     if (publishImmediately) {
-      console.log(`[Extension] ⚡ Đang tiến hành đăng ngay bài [${newPost.id}] lên Facebook...`);
+      console.log(`[Extension] ⚡ Đang tiến hành đăng ngay bài [${newPost.id}] lên Facebook Fanpage...`);
       const published = await executePost(newPost);
       await upsertPostToDb(published);
 
@@ -1849,12 +1897,15 @@ app.post('/api/extension/push-post', async (req, res) => {
 });
 
 // 9. Trigger Post Immediately
-app.post('/api/posts/:id/publish-now', async (req, res) => {
+app.post('/api/posts/:id/publish-now', authService.requireAuth, async (req, res) => {
   try {
     const posts = await getPosts();
     const post = posts.find(p => p.id === req.params.id);
     if (!post) {
       return res.status(404).json({ success: false, error: 'Không tìm thấy bài viết.' });
+    }
+    if (!canAccessPost(req.authUser, post)) {
+      return res.status(403).json({ success: false, error: 'Bạn không có quyền đăng bài viết của tài khoản khác.' });
     }
 
     const updatedPost = await executePost(post);
@@ -1880,19 +1931,20 @@ app.post('/api/posts/:id/publish-now', async (req, res) => {
 });
 
 // 10. Delete a Post
-app.delete('/api/posts/:id', async (req, res) => {
+app.delete('/api/posts/:id', authService.requireAuth, async (req, res) => {
   try {
     let posts = await getPosts();
-    const initialLength = posts.length;
-    posts = posts.filter(p => p.id !== req.params.id);
-
-    if (posts.length !== initialLength) {
-      await savePosts(posts);
-      await deletePostFromDb(req.params.id);
-      res.json({ success: true, message: 'Đã xóa bài viết khỏi danh sách.' });
-    } else {
-      res.status(404).json({ error: 'Không tìm thấy bài viết.' });
+    const targetPost = posts.find(p => p.id === req.params.id);
+    if (!targetPost) {
+      return res.status(404).json({ error: 'Không tìm thấy bài viết.' });
     }
+    if (!canAccessPost(req.authUser, targetPost)) {
+      return res.status(403).json({ success: false, error: 'Bạn không có quyền xóa bài viết của tài khoản khác.' });
+    }
+    posts = posts.filter(p => p.id !== req.params.id);
+    await savePosts(posts);
+    await deletePostFromDb(req.params.id);
+    res.json({ success: true, message: 'Đã xóa bài viết khỏi danh sách.' });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -1900,13 +1952,12 @@ app.delete('/api/posts/:id', async (req, res) => {
 
 // 11. External Cron Check Trigger (for cron-job.org / GitHub Actions / Vercel Serverless)
 app.get(['/api/cron', '/api/cron-check'], async (req, res) => {
-  const key = req.query.key || req.headers['authorization'];
+  const key = req.query.key || '';
   const expected = process.env.CRON_SECRET || 'vg_cron_2026_laptop';
-  // Allow Vercel native cron (sends CRON_SECRET in header) or secret key query param
-  const authHeader = req.headers['authorization'];
-  const isVercelCron = authHeader === `Bearer ${expected}` || req.headers['x-vercel-cron'] === '1';
+  const authHeader = req.headers['authorization'] || '';
+  const isAuthorized = authHeader === `Bearer ${expected}` || key === expected;
 
-  if (!isVercelCron && key !== expected && authHeader !== `Bearer ${expected}`) {
+  if (!isAuthorized) {
     return res.status(401).json({ error: 'Unauthorized: Sai mã CRON_SECRET key.' });
   }
 
@@ -1928,7 +1979,7 @@ app.get(['/api/cron', '/api/cron-check'], async (req, res) => {
 // ========================================================
 
 // 12.1. Get Model Templates with Filters
-app.get('/api/data-post/templates', async (req, res) => {
+app.get('/api/data-post/templates', authService.requireAuth, async (req, res) => {
   try {
     const templates = await dataPostService.getModelTemplates({
       brand: req.query.brand,
@@ -1948,7 +1999,7 @@ app.get('/api/data-post/templates', async (req, res) => {
 });
 
 // 12.2. Get Single Model Template by ID
-app.get('/api/data-post/templates/:id', async (req, res) => {
+app.get('/api/data-post/templates/:id', authService.requireAuth, async (req, res) => {
   try {
     const template = await dataPostService.getModelTemplateById(req.params.id);
     if (!template) {
@@ -1961,7 +2012,7 @@ app.get('/api/data-post/templates/:id', async (req, res) => {
 });
 
 // 12.3. Create Model Template
-app.post('/api/data-post/templates', async (req, res) => {
+app.post('/api/data-post/templates', authService.requireAdmin, async (req, res) => {
   try {
     const template = await dataPostService.createModelTemplate(req.body);
     res.status(201).json({
@@ -1976,7 +2027,7 @@ app.post('/api/data-post/templates', async (req, res) => {
 });
 
 // 12.4. Update Model Template
-app.put('/api/data-post/templates/:id', async (req, res) => {
+app.put('/api/data-post/templates/:id', authService.requireAdmin, async (req, res) => {
   try {
     const updated = await dataPostService.updateModelTemplate(req.params.id, req.body);
     res.json({
@@ -1992,7 +2043,7 @@ app.put('/api/data-post/templates/:id', async (req, res) => {
 });
 
 // 12.5. Delete Model Template
-app.delete('/api/data-post/templates/:id', async (req, res) => {
+app.delete('/api/data-post/templates/:id', authService.requireAdmin, async (req, res) => {
   try {
     const result = await dataPostService.deleteModelTemplate(req.params.id);
     res.json(result);
@@ -2003,7 +2054,7 @@ app.delete('/api/data-post/templates/:id', async (req, res) => {
 });
 
 // 12.6. Smart Match Model Template from Zalo Text
-app.post('/api/data-post/smart-match', async (req, res) => {
+app.post('/api/data-post/smart-match', authService.requireAuth, async (req, res) => {
   try {
     const rawText = req.body.raw_text !== undefined ? req.body.raw_text : req.body.rawText;
     const result = await dataPostService.smartMatchTemplate(rawText);
@@ -2014,7 +2065,7 @@ app.post('/api/data-post/smart-match', async (req, res) => {
 });
 
 // 12.7. Get Circular Queue
-app.get('/api/data-post/queue', async (req, res) => {
+app.get('/api/data-post/queue', authService.requireAuth, async (req, res) => {
   try {
     const queue = await dataPostService.getCircularQueue();
     res.json({
@@ -2028,7 +2079,7 @@ app.get('/api/data-post/queue', async (req, res) => {
 });
 
 // 12.8. Enqueue Circular Post
-app.post('/api/data-post/queue', async (req, res) => {
+app.post('/api/data-post/queue', authService.requireAdmin, async (req, res) => {
   try {
     const result = await dataPostService.enqueueCircularPost(req.body);
     res.status(201).json({
@@ -2044,7 +2095,7 @@ app.post('/api/data-post/queue', async (req, res) => {
 });
 
 // 12.9. Delete Circular Queue Item
-app.delete('/api/data-post/queue/:id', async (req, res) => {
+app.delete('/api/data-post/queue/:id', authService.requireAdmin, async (req, res) => {
   try {
     const result = await dataPostService.deleteCircularQueueItem(req.params.id);
     res.json(result);
@@ -2055,7 +2106,7 @@ app.delete('/api/data-post/queue/:id', async (req, res) => {
 });
 
 // 12.10. Trigger Circular Post Immediately (Dual Route Alias)
-app.post(['/api/data-post/trigger-circular', '/api/data-post/queue/trigger-post'], async (req, res) => {
+app.post(['/api/data-post/trigger-circular', '/api/data-post/queue/trigger-post'], authService.requireAdmin, async (req, res) => {
   try {
     const result = await dataPostService.triggerCircularPost(req.body);
     res.json(result);

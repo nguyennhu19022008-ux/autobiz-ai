@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AutoBiz AI Collector — Đa Ngành & Affiliate 1-Click",
   "version": "2.0.0",
-  "description": "Thu thập sản phẩm đa ngành hàng từ Shopee, TikTok, Zalo; tự động đẩy vào Kho hàng AutoBiz AI, sinh nội dung 4 kênh và rút gọn link Affiliate /r/:code.",
+  "description": "Thu thập sản phẩm đa ngành hàng từ Shopee, TikTok, Điện Máy Xanh, Zalo; đẩy vào Kho hàng AutoBiz AI, sinh nội dung 5 kênh và rút gọn link Affiliate /r/:code.",
   "permissions": [
     "storage",
     "clipboardWrite",
@@ -13,12 +13,12 @@
   "host_permissions": [
     "http://localhost:3000/*",
     "http://127.0.0.1:3000/*",
-    "https://*.vercel.app/*",
+    "https://autobiz-ai-seven.vercel.app/*",
     "https://*.shopee.vn/*",
     "https://*.tiktok.com/*",
+    "https://*.dienmayxanh.com/*",
     "https://chat.zalo.me/*",
-    "https://*.zadn.vn/*",
-    "https://*.facebook.com/*"
+    "https://*.zadn.vn/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -53,7 +53,7 @@
       "matches": [
         "http://localhost:3000/*",
         "http://127.0.0.1:3000/*",
-        "https://*.vercel.app/*"
+        "https://autobiz-ai-seven.vercel.app/*"
       ],
       "js": [
         "web_bridge.js"

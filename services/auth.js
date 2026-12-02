@@ -7,7 +7,7 @@ const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const VALID_ROLES = new Set(['superadmin', 'shop_owner', 'ctv']);
 
 function getAuthSecret() {
-  return process.env.AUTOBIZ_AUTH_SECRET || process.env.GEMINI_API_KEY || 'autobiz_ai_rbac_secret_2026';
+  return process.env.AUTOBIZ_AUTH_SECRET || 'autobiz_ai_rbac_secret_2026';
 }
 
 const DEFAULT_USERS = [
@@ -205,7 +205,19 @@ function setOnboardingPersona(targetUsername, { persona, hasAffiliates = true } 
   const idx = users.findIndex((u) => u.username.toLowerCase() === cleanTarget);
   if (idx === -1) return null;
 
-  const user = { ...users[idx] };
+  const existing = users[idx];
+  if (existing.role === 'superadmin') {
+    const err = new Error('Không thể thay đổi vai trò tài khoản Admin Tổng qua bước onboarding.');
+    err.statusCode = 403;
+    throw err;
+  }
+  if (existing.role === 'ctv' && existing.shopOwner) {
+    const err = new Error('Tài khoản CTV thuộc Shop không thể tự nâng quyền thành Chủ shop.');
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const user = { ...existing };
   const validPersonas = new Set(['shop_with_affiliates', 'shop_solo', 'independent_affiliate']);
   const chosenPersona = validPersonas.has(persona) ? persona : 'independent_affiliate';
 
@@ -241,12 +253,17 @@ function createUser({ username, email, password, role = 'ctv', subId, displayNam
     throw new Error(`Tài khoản "${cleanUser}" đã tồn tại.`);
   }
 
+  const resolvedSubId = normalizedRole === 'ctv' ? String(subId || cleanUser).trim() : null;
+  if (resolvedSubId && users.some((u) => u.subId && String(u.subId).toLowerCase() === resolvedSubId.toLowerCase())) {
+    throw new Error(`Mã SubID "${resolvedSubId}" đã được sử dụng bởi CTV khác.`);
+  }
+
   const entry = {
     username: cleanUser,
     email: email ? String(email).trim().toLowerCase() : null,
     password: hashPassword(cleanPass),
     role: normalizedRole,
-    subId: normalizedRole === 'ctv' ? String(subId || cleanUser).trim() : null,
+    subId: resolvedSubId,
     shopOwner: normalizedRole === 'ctv' ? (shopOwner || 'admin') : null,
     displayName: String(displayName || cleanUser).trim(),
     hotline: '',
@@ -268,12 +285,19 @@ function updateUser(targetUsername, updates = {}) {
   if (idx === -1) return null;
 
   const user = { ...users[idx] };
+  let nextSubId = user.subId;
   if (updates.role && VALID_ROLES.has(updates.role)) {
     user.role = updates.role;
-    user.subId = updates.role === 'ctv' ? String(updates.subId || user.subId || user.username).trim() : null;
+    nextSubId = updates.role === 'ctv' ? String(updates.subId || user.subId || user.username).trim() : null;
   } else if (updates.subId !== undefined && user.role === 'ctv') {
-    user.subId = String(updates.subId).trim() || user.username;
+    nextSubId = String(updates.subId).trim() || user.username;
   }
+
+  if (nextSubId && users.some((u, i) => i !== idx && u.subId && String(u.subId).toLowerCase() === nextSubId.toLowerCase())) {
+    throw new Error(`Mã SubID "${nextSubId}" đã thuộc về tài khoản khác.`);
+  }
+  user.subId = nextSubId;
+
   if (updates.displayName !== undefined && String(updates.displayName).trim()) {
     user.displayName = String(updates.displayName).trim();
   }
@@ -345,38 +369,40 @@ function parseCookies(cookieHeader = '') {
 function authenticateUser({ username, password, quickRole, subId } = {}) {
   const users = readUsers();
 
-  if (quickRole === 'superadmin') {
-    const found = users.find((u) => u.role === 'superadmin' && u.active !== false) || DEFAULT_USERS[0];
-    return {
-      username: found.username,
-      role: 'superadmin',
-      subId: null,
-      displayName: found.displayName,
-      exp: Date.now() + TOKEN_TTL_MS
-    };
-  }
+  if (process.env.ALLOW_QUICK_ROLE === '1') {
+    if (quickRole === 'superadmin') {
+      const found = users.find((u) => u.role === 'superadmin' && u.active !== false) || DEFAULT_USERS[0];
+      return {
+        username: found.username,
+        role: 'superadmin',
+        subId: null,
+        displayName: found.displayName,
+        exp: Date.now() + TOKEN_TTL_MS
+      };
+    }
 
-  if (quickRole === 'shop_owner' || quickRole === 'admin') {
-    const found = users.find((u) => u.role === 'shop_owner' && u.active !== false) || DEFAULT_USERS[1];
-    return {
-      username: found.username,
-      role: 'shop_owner',
-      subId: null,
-      displayName: found.displayName,
-      exp: Date.now() + TOKEN_TTL_MS
-    };
-  }
+    if (quickRole === 'shop_owner' || quickRole === 'admin') {
+      const found = users.find((u) => u.role === 'shop_owner' && u.active !== false) || DEFAULT_USERS[1];
+      return {
+        username: found.username,
+        role: 'shop_owner',
+        subId: null,
+        displayName: found.displayName,
+        exp: Date.now() + TOKEN_TTL_MS
+      };
+    }
 
-  if (quickRole === 'ctv') {
-    const targetSub = String(subId || 'ctv01_minh').trim() || 'ctv01_minh';
-    const matched = users.find((u) => u.role === 'ctv' && u.subId === targetSub && u.active !== false);
-    return {
-      username: matched ? matched.username : targetSub,
-      role: 'ctv',
-      subId: targetSub,
-      displayName: matched ? matched.displayName : `CTV (${targetSub})`,
-      exp: Date.now() + TOKEN_TTL_MS
-    };
+    if (quickRole === 'ctv') {
+      const targetSub = String(subId || 'ctv01_minh').trim() || 'ctv01_minh';
+      const matched = users.find((u) => u.role === 'ctv' && u.subId === targetSub && u.active !== false);
+      return {
+        username: matched ? matched.username : targetSub,
+        role: 'ctv',
+        subId: targetSub,
+        displayName: matched ? matched.displayName : `CTV (${targetSub})`,
+        exp: Date.now() + TOKEN_TTL_MS
+      };
+    }
   }
 
   const cleanUser = String(username || '').trim().toLowerCase();
@@ -433,7 +459,11 @@ function updateUserProfile(targetUsername, { displayName, hotline, defaultShopUr
     user.hotline = String(hotline).trim().slice(0, 60);
   }
   if (defaultShopUrl !== undefined) {
-    user.defaultShopUrl = String(defaultShopUrl).trim().slice(0, 300);
+    const cleanShopUrl = String(defaultShopUrl).trim().slice(0, 300);
+    if (cleanShopUrl && !/^https?:\/\//i.test(cleanShopUrl)) {
+      throw new Error('Link gian hàng mặc định phải bắt đầu bằng http:// hoặc https://.');
+    }
+    user.defaultShopUrl = cleanShopUrl;
   }
   user.updatedAt = new Date().toISOString();
 
@@ -467,6 +497,68 @@ function changeUserPassword(targetUsername, { currentPassword, newPassword } = {
   return sanitizeUser(users[idx]);
 }
 
+function deleteAccountCompletely(targetUsername, password) {
+  const cleanTarget = String(targetUsername || '').trim().toLowerCase();
+  const users = readUsers();
+  const target = users.find((u) => u.username.toLowerCase() === cleanTarget);
+  if (!target) {
+    throw new Error('Không tìm thấy tài khoản.');
+  }
+  if (target.role === 'superadmin') {
+    throw new Error('Không thể tự xóa tài khoản Admin Tổng hệ thống.');
+  }
+  const check = verifyPassword(String(password || ''), target.password);
+  if (!check.valid) {
+    throw new Error('Mật khẩu xác nhận không chính xác.');
+  }
+
+  // 1. Delete user
+  writeUsers(users.filter((u) => u.username.toLowerCase() !== cleanTarget));
+
+  // 2. Delete user_settings entry
+  const allSettings = readJsonSafe('user_settings.json', {});
+  if (allSettings && typeof allSettings === 'object') {
+    for (const k of Object.keys(allSettings)) {
+      if (k.toLowerCase() === cleanTarget) delete allSettings[k];
+    }
+    writeJsonSafe('user_settings.json', allSettings);
+  }
+
+  // 3. Delete user's products
+  const products = readJsonSafe('products.json', []);
+  if (Array.isArray(products)) {
+    writeJsonSafe(
+      'products.json',
+      products.filter((p) => String(p.owner || '').toLowerCase() !== cleanTarget)
+    );
+  }
+
+  // 4. Delete user's affiliate links
+  const links = readJsonSafe('affiliate_links.json', []);
+  const targetSub = String(target.subId || '').toLowerCase();
+  if (Array.isArray(links)) {
+    writeJsonSafe(
+      'affiliate_links.json',
+      links.filter((l) => {
+        const lOwner = String(l.owner || '').toLowerCase();
+        const lSub = String(l.subId || '').toLowerCase();
+        return lOwner !== cleanTarget && (!targetSub || lSub !== targetSub);
+      })
+    );
+  }
+
+  // 5. Remove pending payouts
+  const payouts = readJsonSafe('payout_requests.json', []);
+  if (Array.isArray(payouts)) {
+    writeJsonSafe(
+      'payout_requests.json',
+      payouts.filter((p) => !(String(p.ctvUsername || '').toLowerCase() === cleanTarget && p.status === 'pending'))
+    );
+  }
+
+  return { deleted: true, username: target.username };
+}
+
 function attachAuthUser(req, res, next) {
   const cookies = parseCookies(req.headers.cookie);
   const authHeader = String(req.headers.authorization || '');
@@ -475,20 +567,22 @@ function attachAuthUser(req, res, next) {
   const verified = verifyToken(rawToken);
 
   if (verified) {
-    // Normalize legacy 'admin' token role to 'shop_owner' if present
     if (verified.role === 'admin') verified.role = 'shop_owner';
     req.authUser = verified;
   } else {
-    // Default workspace mode: Super Admin for full Jury/Demo visibility
-    req.authUser = {
-      username: 'superadmin',
-      role: 'superadmin',
-      subId: null,
-      displayName: 'Admin Tổng (Hệ thống)',
-      isDefaultWorkspace: true
-    };
+    req.authUser = null;
   }
   next();
+}
+
+function requireAuth(req, res, next) {
+  if (!req.authUser || !req.authUser.username) {
+    return res.status(401).json({
+      success: false,
+      error: 'Vui lòng đăng nhập tài khoản để thực hiện thao tác này.'
+    });
+  }
+  return next();
 }
 
 function isShopOrAdmin(user) {
@@ -502,6 +596,12 @@ function canManageOwnCatalog(user) {
 }
 
 function requireAdmin(req, res, next) {
+  if (!req.authUser || !req.authUser.username) {
+    return res.status(401).json({
+      success: false,
+      error: 'Vui lòng đăng nhập tài khoản Chủ shop / Admin.'
+    });
+  }
   if (!isShopOrAdmin(req.authUser)) {
     return res.status(403).json({
       success: false,
@@ -512,6 +612,12 @@ function requireAdmin(req, res, next) {
 }
 
 function requireCatalogWrite(req, res, next) {
+  if (!req.authUser || !req.authUser.username) {
+    return res.status(401).json({
+      success: false,
+      error: 'Vui lòng đăng nhập tài khoản để quản lý kho sản phẩm.'
+    });
+  }
   if (!canManageOwnCatalog(req.authUser)) {
     return res.status(403).json({
       success: false,
@@ -522,7 +628,13 @@ function requireCatalogWrite(req, res, next) {
 }
 
 function requireSuperAdmin(req, res, next) {
-  if (!req.authUser || req.authUser.role !== 'superadmin') {
+  if (!req.authUser || !req.authUser.username) {
+    return res.status(401).json({
+      success: false,
+      error: 'Vui lòng đăng nhập tài khoản Admin Tổng.'
+    });
+  }
+  if (req.authUser.role !== 'superadmin') {
     return res.status(403).json({
       success: false,
       error: 'Phân quyền: Chỉ Admin Tổng mới có quyền quản lý toàn bộ Chủ shop và cấp quyền cấp cao.'
@@ -539,6 +651,7 @@ module.exports = {
   createUser,
   updateUser,
   deleteUser,
+  deleteAccountCompletely,
   registerWithEmail,
   setOnboardingPersona,
   getUserByUsername,
@@ -550,6 +663,7 @@ module.exports = {
   verifyToken,
   authenticateUser,
   attachAuthUser,
+  requireAuth,
   isShopOrAdmin,
   canManageOwnCatalog,
   requireAdmin,

@@ -29,7 +29,7 @@
   <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
 
   <!-- Minimalist FinTech & SaaS Dual-Theme Stylesheet -->
-  <link rel="stylesheet" href="/css/style.css?v=20261126_v13">
+  <link rel="stylesheet" href="/css/style.css?v=20261202_v14">
 </head>
 <body>
 
@@ -38,7 +38,7 @@
     <header class="landing-header">
       <div class="landing-header-inner">
         <div class="brand-wrapper">
-          <div class="brand-mark">AB</div>
+          <img src="/icons/icon.svg" alt="AutoBiz AI" class="brand-logo-img" width="32" height="32" />
           <div>
             <div class="brand-title">AutoBiz AI</div>
             <div class="brand-tag">v2026.1</div>
@@ -277,7 +277,7 @@
         <div style="display: flex; gap: 16px; flex-wrap: wrap;">
           <a href="/u/admin" class="landing-nav-link">Trang Bio mẫu</a>
           <a href="/slides" class="landing-nav-link">Slide thuyết trình</a>
-          <span style="color: var(--text-muted);">Bản quyền VUONGGIA</span>
+          <span style="color: var(--text-muted);">© 2026 AutoBiz AI — THPT Nguyễn Du</span>
         </div>
       </div>
     </footer>
@@ -286,7 +286,7 @@
   <!-- ======================== MOBILE HEADER ======================== -->
   <header class="mobile-header">
     <div class="brand-wrapper">
-      <div class="brand-mark">AB</div>
+      <img src="/icons/icon.svg" alt="AutoBiz AI" class="brand-logo-img" width="30" height="30" />
       <div>
         <div class="brand-title">AutoBiz AI</div>
         <div class="brand-tag">v2026.1</div>
@@ -316,7 +316,7 @@
     <aside id="appSidebar" class="app-sidebar">
       <div class="sidebar-header">
         <a href="#" class="brand-wrapper">
-          <div class="brand-mark">AB</div>
+          <img src="/icons/icon.svg" alt="AutoBiz AI" class="brand-logo-img" width="30" height="30" />
           <div>
             <div class="brand-title">AutoBiz AI</div>
             <div class="brand-tag">AUTOBIZ CLOUD</div>
@@ -802,7 +802,7 @@
                 </button>
                 <div id="studioGeneratedLinkContainer" class="generated-link-display" style="display: none;">
                   <span id="studioGeneratedLinkText"></span>
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="window.AutoBiz.copyLink('/r/' + document.getElementById('studioGeneratedLinkText').textContent.split('/r/')[1])">
+                  <button type="button" id="btnCopyStudioShortlink" class="btn btn-secondary btn-sm">
                     Sao chép
                   </button>
                 </div>
@@ -1225,7 +1225,7 @@
             <!-- TAB 4: ORDER ATTRIBUTION, CSV IMPORT & WEBHOOK -->
             <div class="settings-tab-panel" data-settings-panel="webhook" style="display: none;">
               <!-- Card 4.1: Strict Financial Mode & Order Attribution Source -->
-              <div class="card">
+              <div class="card admin-only">
                 <div class="card-header">
                   <div class="card-title">
                     <span>Cấu Hình Nguồn Xác Nhận Đơn Hàng Thật &amp; Tài Chính</span>
@@ -1265,7 +1265,7 @@
               </div>
 
               <!-- Card 4.2: Import Real Order Reports (.CSV / .XLSX) -->
-              <div class="card">
+              <div class="card admin-only">
                 <div class="card-header">
                   <div class="card-title">
                     <span>Nhập Báo Cáo Đơn Hàng Thực Tế (.CSV / .XLSX từ Shopee, TikTok, POS)</span>
@@ -1304,7 +1304,7 @@
                   </div>
                   <div class="form-group">
                     <label class="form-label" for="settingWebhookSecret">Webhook Secret Header (<code>x-webhook-secret</code>)</label>
-                    <input type="text" id="settingWebhookSecret" name="webhookSecret" class="form-input" value="autobiz_wh_secret_2026" placeholder="autobiz_wh_secret_2026" style="font-family: var(--font-mono); font-size: 12px;" />
+                    <input type="text" id="settingWebhookSecret" name="webhookSecret" class="form-input" value="" placeholder="Nhập Webhook Secret riêng của Shop" style="font-family: var(--font-mono); font-size: 12px;" />
                   </div>
                 </div>
                 <div id="webhookLogsBox" style="margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 12px;">
@@ -1384,7 +1384,7 @@
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="newPassword">Mật khẩu (*)</label>
-                  <input type="text" id="newPassword" name="password" class="form-input" required value="123456" placeholder="Ít nhất 4 ký tự" />
+                  <input type="password" id="newPassword" name="password" class="form-input" required value="" placeholder="Ít nhất 6 ký tự" autocomplete="new-password" />
                 </div>
               </div>
               <div class="form-row">
@@ -1500,6 +1500,10 @@
             <label class="form-label">Thông số kỹ thuật / Đặc điểm (Mỗi dòng 1 gạch đầu dòng)</label>
             <textarea name="specs" class="form-textarea" rows="3" placeholder="- Bluetooth 5.4 độ trễ thấp&#10;- Thời lượng pin 30h liên tục&#10;- Chống nước IPX5"></textarea>
           </div>
+          <div class="form-group">
+            <label class="form-label" for="addProdImages">Ảnh sản phẩm (Mỗi dòng 1 link URL HTTPS — Tùy chọn)</label>
+            <textarea id="addProdImages" name="images" class="form-textarea" rows="2" placeholder="https://example.com/product-1.jpg"></textarea>
+          </div>
         </div>
 
         <div class="modal-footer">
@@ -1520,6 +1524,11 @@
         </button>
       </div>
       <div class="modal-body">
+        <div class="callout-subtle" style="margin-bottom: 14px; font-size: 12px; line-height: 1.55;">
+          <strong>Tài khoản Demo (dành cho Ban Giám Khảo &amp; Trải nghiệm):</strong><br/>
+          • Chủ Shop: <code>admin</code> / <code>autobiz2026</code><br/>
+          • CTV Minh: <code>ctv01_minh</code> / <code>ctv2026</code>
+        </div>
         <form id="formAuthLogin">
           <div class="form-group">
             <label class="form-label">Email hoặc Tên đăng nhập</label>
@@ -1558,6 +1567,10 @@
             Bạn đang đăng ký làm Cộng tác viên chính thức cho Shop: <span id="inviteShopNameText"></span>
           </div>
           <form id="formSurveyStep1">
+            <div class="form-group">
+              <label class="form-label" for="surveyDisplayName">Tên hiển thị / Tên Shop</label>
+              <input type="text" id="surveyDisplayName" class="form-input" placeholder="VD: Shop Gia Dụng Minh Anh" />
+            </div>
             <div class="form-group">
               <label class="form-label">Địa chỉ Email (*)</label>
               <input type="email" id="surveyEmail" class="form-input" placeholder="VD: banhang@gmail.com" required />
@@ -1674,6 +1687,22 @@
             <button type="submit" class="btn btn-primary btn-sm">Cập nhật mật khẩu</button>
           </div>
         </form>
+
+        <form id="formDeleteAccount" style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border-color);">
+          <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--semantic-coral); margin-bottom: 6px;">
+            3. Quyền được lãng quên (Nghị định 13/2023/NĐ-CP)
+          </div>
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+            Xóa vĩnh viễn tài khoản và dữ liệu cá nhân (SĐT, Email, STK, cấu hình API). Hành động này không thể hoàn tác.
+          </p>
+          <div class="form-group">
+            <label class="form-label" for="deleteAccountPassword">Nhập mật khẩu xác nhận xóa tài khoản</label>
+            <input type="password" id="deleteAccountPassword" class="form-input" placeholder="Nhập mật khẩu hiện tại" required />
+          </div>
+          <div style="display: flex; justify-content: flex-end;">
+            <button type="submit" id="btnDeleteMyAccount" class="btn btn-danger btn-sm">Xóa vĩnh viễn tài khoản</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -1688,6 +1717,10 @@
         </button>
       </div>
       <div class="modal-body">
+        <div style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--semantic-emerald-border); background: var(--semantic-emerald-bg); color: var(--semantic-emerald); font-size: 11px; font-weight: 700; letter-spacing: 0.02em; margin-bottom: 10px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+          <span>AutoBiz FinTech Verified</span>
+        </div>
         <div id="vietQrInfoText" style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;"></div>
         <div style="border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; background: #FFFFFF; margin-bottom: 14px;">
           <img id="vietQrImage" src="" alt="Mã VietQR chuyển khoản" style="width: 100%; max-width: 280px; height: auto; display: block; margin: 0 auto;" />
@@ -1704,6 +1737,6 @@
   <div id="toastContainer" class="toast-container"></div>
 
   <!-- Main JavaScript Controller -->
-  <script src="/js/autobiz.js?v=20261126_v13"></script>
+  <script src="/js/autobiz.js?v=20261202_v14"></script>
 </body>
 </html>
