@@ -1211,8 +1211,8 @@ async function runAllTests() {
         assert.strictEqual(adminMeRes.status, 200);
         const adminMeData = await adminMeRes.json();
         assert.strictEqual(adminMeData.canDemoActivate, true);
-        assert.strictEqual(adminMeData.quota.enforcementMode, 'soft_limit');
-        return `SaaS v16 Production chuẩn: 3 gói, Guest 401, Non-demo demo-activate bị 403, Demo admin canDemoActivate=true (${adminMeData.quota.planTier})`;
+        assert.strictEqual(adminMeData.quota.mode, 'soft_limit');
+        return `SaaS v16 Production chuẩn: 3 gói, Guest 401, Non-demo demo-activate bị 403, Demo admin canDemoActivate=true (${adminMeData.quota.planId})`;
       }
     );
     } else {
