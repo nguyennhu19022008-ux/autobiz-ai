@@ -5,6 +5,8 @@ const SESSION_COOKIE_NAME = 'ab_session';
 const USERS_FILENAME = 'users.json';
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const VALID_ROLES = new Set(['superadmin', 'shop_owner', 'ctv']);
+const VALID_PLAN_TIERS = new Set(['starter', 'pro', 'team']);
+const DEMO_USERNAMES = new Set(['superadmin', 'admin', 'ctv01_minh', 'ctv02_khangthinh', 'ctv03_hoang']);
 
 function getAuthSecret() {
   return process.env.AUTOBIZ_AUTH_SECRET || 'autobiz_ai_rbac_secret_2026';
@@ -190,6 +192,7 @@ function registerWithEmail({ email, password, displayName, inviteShopOwner } = {
     hasAffiliates: !inviter,
     shopOwner: inviter ? inviter.username : null,
     subId: candidateUser,
+    planTier: 'starter',
     active: true,
     createdAt: new Date().toISOString()
   };
@@ -269,6 +272,7 @@ function createUser({ username, email, password, role = 'ctv', subId, displayNam
     hotline: '',
     defaultShopUrl: '',
     persona: normalizedRole === 'ctv' ? 'shop_ctv' : 'shop_with_affiliates',
+    planTier: normalizedRole === 'superadmin' ? 'team' : 'starter',
     active: true,
     createdAt: new Date().toISOString()
   };
@@ -433,8 +437,26 @@ function authenticateUser({ username, password, quickRole, subId } = {}) {
     defaultShopUrl: found.defaultShopUrl || '',
     persona: found.persona || null,
     hasAffiliates: found.hasAffiliates !== false,
+    planTier: found.planTier || (found.role === 'superadmin' ? 'team' : 'starter'),
+    isDemoAccount: DEMO_USERNAMES.has(found.username),
     exp: Date.now() + TOKEN_TTL_MS
   };
+}
+
+function updateUserPlan(targetUsername, planTier) {
+  const cleanTarget = String(targetUsername || '').trim().toLowerCase();
+  const cleanPlan = String(planTier || '').trim().toLowerCase();
+  if (!VALID_PLAN_TIERS.has(cleanPlan)) {
+    throw new Error('Gói dịch vụ không hợp lệ (chỉ hỗ trợ starter, pro, team).');
+  }
+  const users = readUsers();
+  const idx = users.findIndex((u) => u.username.toLowerCase() === cleanTarget);
+  if (idx === -1) return null;
+
+  const user = { ...users[idx], planTier: cleanPlan, planUpdatedAt: new Date().toISOString() };
+  users[idx] = user;
+  writeUsers(users);
+  return sanitizeUser(user);
 }
 
 function getUserByUsername(targetUsername) {
@@ -647,9 +669,12 @@ module.exports = {
   SESSION_COOKIE_NAME,
   TOKEN_TTL_MS,
   VALID_ROLES,
+  VALID_PLAN_TIERS,
+  DEMO_USERNAMES,
   listUsers,
   createUser,
   updateUser,
+  updateUserPlan,
   deleteUser,
   deleteAccountCompletely,
   registerWithEmail,

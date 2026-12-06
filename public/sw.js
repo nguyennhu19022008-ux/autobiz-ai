@@ -1,8 +1,8 @@
-const CACHE_NAME = 'autobiz-ai-v15';
+const CACHE_NAME = 'autobiz-ai-v16';
 const STATIC_ASSETS = [
   '/',
-  '/css/style.css?v=20261206_v15',
-  '/js/autobiz.js?v=20261206_v15',
+  '/css/style.css?v=20261206_v16',
+  '/js/autobiz.js?v=20261206_v16',
   '/manifest.json',
   '/icons/icon.svg',
   '/icons/favicon-32.png'

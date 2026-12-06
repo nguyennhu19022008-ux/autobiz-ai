@@ -1972,6 +1972,206 @@ code {
   color: var(--btn-primary-text);
 }
 
+/* ======================== EDITORIAL 3-TIER SAAS PRICING & QUOTA BAR ======================== */
+.landing-pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.landing-pricing-col {
+  padding: 32px 28px;
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.landing-pricing-col:first-child {
+  padding-left: 0;
+}
+
+.landing-pricing-col:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.landing-pricing-col.is-featured {
+  border-top: 2px solid var(--semantic-emerald);
+  margin-top: -1px;
+}
+
+.landing-pricing-tier-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.landing-pricing-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.landing-pricing-price-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.landing-pricing-price {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.landing-pricing-period {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.landing-pricing-desc {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  margin-bottom: 18px;
+}
+
+.landing-pricing-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.landing-pricing-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+}
+
+.landing-pricing-list li svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--semantic-emerald);
+}
+
+/* Workspace Slim Soft-Limit Quota Strip */
+.quota-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background-color: var(--bg-surface);
+  margin-bottom: 18px;
+}
+
+.quota-meters {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.quota-meter-item {
+  min-width: 155px;
+}
+
+.quota-meter-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.quota-meter-label strong {
+  color: var(--text-main);
+}
+
+.quota-bar-track {
+  height: 4px;
+  width: 100%;
+  background-color: var(--bar-bg);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.quota-bar-fill {
+  height: 100%;
+  background-color: var(--semantic-emerald);
+  border-radius: 999px;
+  transition: width 220ms ease;
+}
+
+.quota-bar-fill.is-warn {
+  background-color: var(--semantic-amber);
+}
+
+/* Subscription Modal Grid */
+.plan-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.plan-option-card {
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-canvas);
+  border-radius: 8px;
+  padding: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.plan-option-card:hover {
+  border-color: var(--border-hover);
+  background-color: var(--bg-subtle);
+}
+
+.plan-option-card.active {
+  border-color: var(--semantic-emerald);
+  background-color: var(--semantic-emerald-bg);
+}
+
+.plan-checkout-grid {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .plan-checkout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ======================== RESPONSIVE & CALM MOBILE PERFORMANCE (375px / 768px / 1024px / 1440px) ======================== */
 @media (max-width: 1440px) {
   .workspace-content {
@@ -2006,9 +2206,19 @@ code {
 @media (max-width: 900px) {
   .landing-hero-split,
   .landing-section-head,
-  .landing-split-reconcile {
+  .landing-split-reconcile,
+  .landing-pricing-grid,
+  .plan-modal-grid {
     grid-template-columns: 1fr;
     gap: 28px;
+  }
+  .landing-pricing-col {
+    padding: 24px 0 !important;
+    border-right: none !important;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .landing-pricing-col:last-child {
+    border-bottom: none;
   }
   .landing-bento-pane.span-7,
   .landing-bento-pane.span-5 {

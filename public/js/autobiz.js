@@ -21,7 +21,14 @@
     catalogFilter: 'all',
     catalogSearch: '',
     queuePosts: [],
-    settings: {}
+    settings: {},
+    planQuota: null,
+    plansList: [],
+    planRequests: [],
+    planBankConfig: null,
+    selectedPlanId: 'pro',
+    canDemoActivate: false,
+    pendingLandingPlan: null
   };
 
   // Category labels and pastel classes
@@ -363,6 +370,7 @@
       loadSettings();
     } else if (viewName === 'users') {
       loadUsersTable(true);
+      loadPlanStatus();
     }
   }
 
@@ -506,6 +514,7 @@
 
       // Payouts & VietQR Reconciliation
       loadPayouts();
+      loadPlanStatus();
     } catch (err) {
       finishAnalyticsSkeleton();
       console.error('[Analytics Error]', err);
@@ -884,6 +893,11 @@
       if (editor) {
         editor.value = state.studioContents[state.activeStudioTab] || '';
         updateCharCounter();
+      }
+
+      if (data.quota) {
+        state.planQuota = data.quota;
+        updateQuotaBarUI(data.quota);
       }
 
       showToast('Đã phân tích AI và khởi tạo bài viết đa kênh!');
@@ -1449,6 +1463,9 @@
       if (form.telegramBotToken) form.telegramBotToken.value = data.telegramBotToken || '';
       if (form.telegramChatId) form.telegramChatId.value = data.telegramChatId || '';
       if (form.webhookSecret) form.webhookSecret.value = data.webhookSecret || '';
+      if (form.saasBankCode) form.saasBankCode.value = data.saasBankCode || 'MB';
+      if (form.saasBankAccount) form.saasBankAccount.value = data.saasBankAccount || '0876637806';
+      if (form.saasBankName) form.saasBankName.value = data.saasBankName || 'VUONG GIA';
       const webhookUrlInput = $('#settingWebhookUrl');
       if (webhookUrlInput) webhookUrlInput.value = `${window.location.origin}/api/webhooks/order`;
       if (data.enabledChannels) {
@@ -1497,6 +1514,9 @@
       telegramBotToken: form.telegramBotToken ? form.telegramBotToken.value.trim() : '',
       telegramChatId: form.telegramChatId ? form.telegramChatId.value.trim() : '',
       webhookSecret: form.webhookSecret ? form.webhookSecret.value.trim() : '',
+      saasBankCode: form.saasBankCode ? form.saasBankCode.value.trim().toUpperCase() : '',
+      saasBankAccount: form.saasBankAccount ? form.saasBankAccount.value.trim() : '',
+      saasBankName: form.saasBankName ? form.saasBankName.value.trim().toUpperCase() : '',
       enabledChannels
     };
 
@@ -1714,6 +1734,9 @@
     }
     sessionStorage.removeItem('autobiz_logged_in');
     state.authUser = null;
+    state.planQuota = null;
+    const quotaBar = $('#workspaceQuotaBar');
+    if (quotaBar) quotaBar.style.display = 'none';
     try {
       window.postMessage({ action: 'AUTOBIZ_CLEAR_TOKEN' }, window.location.origin);
     } catch (_) {}
@@ -1750,6 +1773,11 @@
       showToast(`Đã chuyển sang tài khoản: ${data.user.displayName}`);
       await loadAnalyticsSummary();
       await loadCatalogProducts();
+      if (state.pendingLandingPlan) {
+        const wanted = state.pendingLandingPlan;
+        state.pendingLandingPlan = null;
+        openSubscriptionPlanModal(wanted);
+      }
     } catch (err) {
       showToast(err.message, true);
     }
@@ -2216,6 +2244,299 @@
       if (!res.ok || !data.success) throw new Error(data.error || 'Không thể xóa tài khoản.');
       showToast(data.message || `Đã xóa tài khoản ${username}.`);
       await loadUsersTable();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ======================== SAAS SUBSCRIPTION PLANS, SOFT-LIMIT QUOTA & VIETQR ========================
+  function getPlanLabelText(planId, priceLabel) {
+    const cleanId = String(planId || 'starter').toLowerCase();
+    if (cleanId === 'team') return 'Team / SMEs (499k)';
+    if (cleanId === 'pro') return 'Pro Seller (199k)';
+    return priceLabel ? `Starter (${priceLabel})` : 'Starter (0đ)';
+  }
+
+  function updateQuotaBarUI(quota) {
+    if (!quota) return;
+    const planLabel = getPlanLabelText(quota.planId);
+    const sidebarPlanBadge = $('#currentPlanBadge');
+    if (sidebarPlanBadge) {
+      sidebarPlanBadge.textContent = planLabel;
+      sidebarPlanBadge.className = quota.planId === 'starter' ? 'tag tag-tech' : 'tag tag-approved';
+    }
+
+    const bar = $('#workspaceQuotaBar');
+    if (bar) bar.style.display = state.authUser ? 'flex' : 'none';
+
+    const tag = $('#quotaPlanTag');
+    if (tag) {
+      tag.textContent = planLabel;
+      tag.className = quota.planId === 'starter' ? 'tag tag-tech' : 'tag tag-approved';
+    }
+
+    const softTag = $('#quotaSoftStatusTag');
+    if (softTag) {
+      if (quota.softLimitExceeded) {
+        softTag.textContent = 'Vượt ngưỡng tham khảo (Soft-limit mở)';
+        softTag.className = 'tag tag-pending';
+      } else {
+        softTag.textContent = 'Trong hạn mức';
+        softTag.className = 'tag tag-approved';
+      }
+    }
+
+    const aiText = $('#quotaAiText');
+    const aiFill = $('#quotaAiFill');
+    if (aiText && aiFill) {
+      if (quota.aiDailyLimit === null) {
+        aiText.textContent = `${quota.aiToday || 0} / Không giới hạn`;
+        aiFill.style.width = '25%';
+        aiFill.classList.remove('is-warn');
+      } else {
+        const used = quota.aiToday || 0;
+        const limit = quota.aiDailyLimit || 5;
+        const pct = Math.min(100, Math.round((used / limit) * 100));
+        aiText.textContent = `${used} / ${limit}`;
+        aiFill.style.width = `${pct}%`;
+        aiFill.classList.toggle('is-warn', used > limit);
+      }
+    }
+
+    const prodText = $('#quotaProdText');
+    const prodFill = $('#quotaProdFill');
+    if (prodText && prodFill) {
+      if (quota.productLimit === null) {
+        prodText.textContent = `${quota.productCount || 0} / Không giới hạn`;
+        prodFill.style.width = '20%';
+        prodFill.classList.remove('is-warn');
+      } else {
+        const count = quota.productCount || 0;
+        const limit = quota.productLimit || 20;
+        const pct = Math.min(100, Math.round((count / limit) * 100));
+        prodText.textContent = `${count} / ${limit}`;
+        prodFill.style.width = `${pct}%`;
+        prodFill.classList.toggle('is-warn', count > limit);
+      }
+    }
+  }
+
+  function buildClientSaaSVietQrUrl(planObj) {
+    if (!planObj || !planObj.priceMonthly) return '';
+    const bank = state.planBankConfig || { bankCode: 'MB', accountNumber: '0876637806', accountName: 'VUONG GIA' };
+    const cleanBank = encodeURIComponent(bank.bankCode || 'MB');
+    const cleanAcc = encodeURIComponent(bank.accountNumber || '0876637806');
+    const cleanName = encodeURIComponent(bank.accountName || 'VUONG GIA');
+    const uname = String(state.authUser?.username || 'USER').toUpperCase().replace(/[^A-Z0-9_.-]/g, '');
+    const addInfo = encodeURIComponent(`AUTOBIZ ${String(planObj.id || 'PRO').toUpperCase()} ${uname}`);
+    return `https://img.vietqr.io/image/${cleanBank}-${cleanAcc}-compact2.png?amount=${planObj.priceMonthly}&addInfo=${addInfo}&accountName=${cleanName}`;
+  }
+
+  function renderPlanUpgradeRequestsAdmin(requests) {
+    const card = $('#cardPlanUpgradeRequests');
+    const tbody = $('#planUpgradeRequestsBody');
+    if (!card || !tbody) return;
+
+    const isSuper = state.authUser?.role === 'superadmin';
+    card.style.display = isSuper ? 'block' : 'none';
+    if (!isSuper) return;
+
+    if (!Array.isArray(requests) || requests.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Chưa có yêu cầu nâng cấp gói SaaS nào.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = requests.map((r) => {
+      const badgeClass = r.status === 'approved' ? 'tag-approved' : (r.status === 'rejected' ? 'tag-failed' : 'tag-pending');
+      const statusText = r.status === 'approved' ? 'Đã duyệt' : (r.status === 'rejected' ? 'Từ chối' : 'Chờ duyệt');
+      return `<tr>
+        <td><strong>${escapeHtml(r.displayName || r.username)}</strong><div style="font-size:11px;color:var(--text-muted);">@${escapeHtml(r.username)}</div></td>
+        <td><strong>${escapeHtml(r.targetPlanName || r.targetPlan)}</strong></td>
+        <td class="tabular-nums">${formatCurrency(r.amount)}</td>
+        <td><span class="tag ${badgeClass}">${statusText}</span></td>
+        <td>
+          ${r.status === 'pending' ? `
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-primary btn-sm" data-action="approve-plan" data-id="${escapeHtml(r.id)}">Duyệt</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" data-action="reject-plan" data-id="${escapeHtml(r.id)}">Từ chối</button>
+            </div>
+          ` : `<span style="font-size:12px;color:var(--text-muted);">${r.processedAt ? formatDateTime(r.processedAt) : '--'}</span>`}
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderSubscriptionPlanModal() {
+    const summaryEl = $('#modalPlanQuotaSummary');
+    const gridEl = $('#modalPlanCardsGrid');
+    const checkoutBox = $('#planUpgradeCheckoutBox');
+    const reqListEl = $('#myPlanRequestsList');
+    if (!gridEl) return;
+
+    const q = state.planQuota || { planId: 'starter', planName: 'Starter', aiToday: 0, aiDailyLimit: 5, productCount: 0, productLimit: 20 };
+    if (summaryEl) {
+      const aiLim = q.aiDailyLimit === null ? 'Không giới hạn' : q.aiDailyLimit;
+      const prodLim = q.productLimit === null ? 'Không giới hạn' : q.productLimit;
+      summaryEl.innerHTML = `Gói hiện tại: <strong>${escapeHtml(q.planName)}</strong> • AI hôm nay: <strong>${q.aiToday || 0} / ${aiLim}</strong> • Kho hàng: <strong>${q.productCount || 0} / ${prodLim}</strong>`;
+    }
+
+    const plans = state.plansList && state.plansList.length ? state.plansList : [];
+    gridEl.innerHTML = plans.map((pl) => {
+      const isActive = state.selectedPlanId === pl.id;
+      const isCurrent = q.planId === pl.id;
+      const feats = (pl.features || []).slice(0, 3).map((f) => `<div style="font-size:11.5px;color:var(--text-secondary);">• ${escapeHtml(f)}</div>`).join('');
+      return `<button type="button" class="plan-option-card ${isActive ? 'active' : ''}" data-plan-option="${escapeHtml(pl.id)}">
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+            <strong style="font-size:14px;color:var(--text-main);">${escapeHtml(pl.name)}</strong>
+            ${isCurrent ? '<span class="tag tag-approved" style="font-size:10px;">Đang dùng</span>' : `<span class="tag tag-tech" style="font-size:10px;">${escapeHtml(pl.badge)}</span>`}
+          </div>
+          <div style="font-size:20px;font-weight:800;color:var(--text-main);margin-bottom:6px;" class="tabular-nums">${escapeHtml(pl.priceLabel)} <span style="font-size:11px;font-weight:500;color:var(--text-muted);">${escapeHtml(pl.periodLabel)}</span></div>
+          ${feats}
+        </div>
+      </button>`;
+    }).join('');
+
+    const selectedObj = plans.find((p) => p.id === state.selectedPlanId);
+    if (checkoutBox) {
+      if (!selectedObj || selectedObj.id === 'starter') {
+        checkoutBox.style.display = 'none';
+      } else {
+        checkoutBox.style.display = 'block';
+        const qrImg = $('#planUpgradeQrImg');
+        const titleEl = $('#planUpgradeTargetTitle');
+        const bankTextEl = $('#planUpgradeBankText');
+        const demoBtn = $('#btnDemoActivatePlan');
+        const bank = state.planBankConfig || { bankCode: 'MB', accountNumber: '0876637806', accountName: 'VUONG GIA' };
+        if (qrImg) qrImg.src = buildClientSaaSVietQrUrl(selectedObj);
+        if (titleEl) titleEl.textContent = `Thanh toán VietQR nâng cấp lên ${selectedObj.name} (${selectedObj.priceLabel}${selectedObj.periodLabel})`;
+        if (bankTextEl) {
+          bankTextEl.innerHTML = `Ngân hàng: <strong>${escapeHtml(bank.bankCode)}</strong> • STK: <strong>${escapeHtml(bank.accountNumber)}</strong> • Chủ TK: <strong>${escapeHtml(bank.accountName)}</strong><br/>Sau khi chuyển khoản (hoặc thử nghiệm), bấm <em>Gửi yêu cầu nâng cấp</em> để lưu lịch sử chờ Admin duyệt.`;
+        }
+        if (demoBtn) {
+          demoBtn.style.display = state.canDemoActivate ? 'inline-flex' : 'none';
+          demoBtn.textContent = `Kích hoạt dùng thử ${selectedObj.name} 1 chạm (BGK Demo)`;
+        }
+      }
+    }
+
+    if (reqListEl) {
+      const uname = String(state.authUser?.username || '').toLowerCase();
+      const mine = (state.planRequests || []).filter((r) => String(r.username || '').toLowerCase() === uname);
+      if (mine.length === 0) {
+        reqListEl.textContent = 'Chưa có yêu cầu nâng cấp gói nào.';
+      } else {
+        reqListEl.innerHTML = mine.slice(0, 5).map((r) => {
+          const st = r.status === 'approved' ? 'Đã duyệt' : (r.status === 'rejected' ? 'Từ chối' : 'Chờ duyệt');
+          return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--border-color);">
+            <span><strong>${escapeHtml(r.targetPlanName || r.targetPlan)}</strong> • ${formatCurrency(r.amount)} (${formatDateTime(r.createdAt)})</span>
+            <strong>${st}</strong>
+          </div>`;
+        }).join('');
+      }
+    }
+  }
+
+  async function loadPlanStatus() {
+    if (!state.authUser) return;
+    try {
+      const res = await fetch('/api/plans/me');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.success) return;
+      state.plansList = Array.isArray(data.plans) ? data.plans : [];
+      state.planQuota = data.quota || null;
+      state.planBankConfig = data.bankConfig || null;
+      state.planRequests = Array.isArray(data.requests) ? data.requests : [];
+      state.canDemoActivate = Boolean(data.canDemoActivate);
+
+      if (state.planQuota) {
+        updateQuotaBarUI(state.planQuota);
+      }
+      renderPlanUpgradeRequestsAdmin(state.planRequests);
+      const modal = $('#modalSubscriptionPlans');
+      if (modal && modal.classList.contains('open')) {
+        renderSubscriptionPlanModal();
+      }
+    } catch (err) {
+      console.error('[Load Plans Error]', err);
+    }
+  }
+
+  async function openSubscriptionPlanModal(preselectPlan = null) {
+    if (preselectPlan && ['starter', 'pro', 'team'].includes(preselectPlan)) {
+      state.selectedPlanId = preselectPlan;
+    }
+    const modal = $('#modalSubscriptionPlans');
+    if (modal) modal.classList.add('open');
+    await loadPlanStatus();
+    renderSubscriptionPlanModal();
+  }
+
+  async function submitPlanUpgradeRequest() {
+    const btn = $('#btnSubmitPlanUpgrade');
+    if (!btn) return;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Đang gửi yêu cầu...';
+    try {
+      const res = await fetch('/api/plans/upgrade-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetPlan: state.selectedPlanId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Không thể gửi yêu cầu nâng cấp.');
+      showToast(data.message || 'Đã gửi yêu cầu nâng cấp gói thành công!');
+      await loadPlanStatus();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
+  async function activateDemoPlan() {
+    const btn = $('#btnDemoActivatePlan');
+    if (!btn) return;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Đang kích hoạt...';
+    try {
+      const res = await fetch('/api/plans/demo-activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetPlan: state.selectedPlanId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Không thể kích hoạt gói dùng thử.');
+      if (data.user) state.authUser = data.user;
+      if (data.quota) {
+        state.planQuota = data.quota;
+        updateQuotaBarUI(data.quota);
+      }
+      showToast(data.message || 'Đã kích hoạt gói dùng thử cho tài khoản Demo!');
+      await loadPlanStatus();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
+  async function processPlanRequestStatus(id, status) {
+    try {
+      const res = await fetch(`/api/plans/requests/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Không thể xử lý yêu cầu nâng cấp.');
+      showToast(data.message || 'Đã cập nhật yêu cầu nâng cấp.');
+      await loadPlanStatus();
     } catch (err) {
       showToast(err.message, true);
     }
@@ -2913,6 +3234,60 @@
     if (btnLandingHeroLogin) btnLandingHeroLogin.addEventListener('click', openLoginFromLanding);
     if (btnLandingRegister) btnLandingRegister.addEventListener('click', openRegisterSurvey);
     if (btnLandingHeroRegister) btnLandingHeroRegister.addEventListener('click', openRegisterSurvey);
+
+    // Landing 3-Tier SaaS Plan buttons
+    $$('.js-landing-select-plan').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = btn.getAttribute('data-plan') || 'starter';
+        if (state.authUser) {
+          hideLandingPage();
+          openSubscriptionPlanModal(chosen);
+        } else if (chosen === 'starter') {
+          openRegisterSurvey();
+        } else {
+          state.pendingLandingPlan = chosen;
+          openLoginFromLanding();
+          showToast(`Đăng nhập tài khoản Demo (admin / autobiz2026) hoặc tạo tài khoản để xem VietQR nâng cấp gói ${chosen.toUpperCase()}.`);
+        }
+      });
+    });
+
+    // Subscription Plan Modal & Soft-Limit Quota bindings
+    const btnOpenPlanModal = $('#btnOpenPlanModal');
+    const btnQuotaOpenPlanModal = $('#btnQuotaOpenPlanModal');
+    const btnClosePlanModal = $('#btnClosePlanModal');
+    const modalSubscriptionPlans = $('#modalSubscriptionPlans');
+    const modalPlanCardsGrid = $('#modalPlanCardsGrid');
+    const btnSubmitPlanUpgrade = $('#btnSubmitPlanUpgrade');
+    const btnDemoActivatePlan = $('#btnDemoActivatePlan');
+    const btnRefreshPlanRequests = $('#btnRefreshPlanRequests');
+    const planUpgradeRequestsBody = $('#planUpgradeRequestsBody');
+
+    if (btnOpenPlanModal) btnOpenPlanModal.addEventListener('click', () => openSubscriptionPlanModal());
+    if (btnQuotaOpenPlanModal) btnQuotaOpenPlanModal.addEventListener('click', () => openSubscriptionPlanModal('pro'));
+    if (btnClosePlanModal && modalSubscriptionPlans) {
+      btnClosePlanModal.addEventListener('click', () => modalSubscriptionPlans.classList.remove('open'));
+    }
+    if (modalPlanCardsGrid) {
+      modalPlanCardsGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('button[data-plan-option]');
+        if (!card) return;
+        state.selectedPlanId = card.getAttribute('data-plan-option') || 'pro';
+        renderSubscriptionPlanModal();
+      });
+    }
+    if (btnSubmitPlanUpgrade) btnSubmitPlanUpgrade.addEventListener('click', submitPlanUpgradeRequest);
+    if (btnDemoActivatePlan) btnDemoActivatePlan.addEventListener('click', activateDemoPlan);
+    if (btnRefreshPlanRequests) btnRefreshPlanRequests.addEventListener('click', loadPlanStatus);
+    if (planUpgradeRequestsBody) {
+      planUpgradeRequestsBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id || '';
+        if (btn.dataset.action === 'approve-plan') processPlanRequestStatus(id, 'approved');
+        else if (btn.dataset.action === 'reject-plan') processPlanRequestStatus(id, 'rejected');
+      });
+    }
     if (btnLandingBottomRegister) btnLandingBottomRegister.addEventListener('click', openRegisterSurvey);
     if (btnBypassToWorkspace) {
       btnBypassToWorkspace.addEventListener('click', () => {

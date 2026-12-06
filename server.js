@@ -17,6 +17,7 @@ const {
 const catalogService = require('./services/catalog');
 const affiliateService = require('./services/affiliate');
 const authService = require('./services/auth');
+const plansService = require('./services/plans');
 const urlExtractor = require('./services/urlExtractor');
 const payoutsService = require('./services/payouts');
 const orderImporter = require('./services/orderImporter');
@@ -326,7 +327,9 @@ app.get('/api/auth/me', (req, res) => {
           displayName: fresh.displayName || baseUser.displayName,
           hotline: fresh.hotline || '',
           defaultShopUrl: fresh.defaultShopUrl || '',
-          email: fresh.email || baseUser.email || null
+          email: fresh.email || baseUser.email || null,
+          planTier: plansService.normalizePlanTier(fresh.planTier || baseUser.planTier, fresh.role || baseUser.role),
+          isDemoAccount: authService.DEMO_USERNAMES.has(fresh.username)
         }
       });
     }
@@ -469,6 +472,7 @@ app.delete('/api/auth/me', authService.requireAuth, (req, res) => {
     const username = req.authUser?.username;
     const { password } = req.body || {};
     const result = authService.deleteAccountCompletely(username, password);
+    plansService.purgeUserPlanData(username);
     res.clearCookie(authService.SESSION_COOKIE_NAME, { path: '/' });
     res.json({ success: true, ...result, message: 'Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.' });
   } catch (error) {
@@ -490,6 +494,8 @@ app.post('/api/auth/register', (req, res) => {
       displayName: created.displayName,
       persona: created.persona,
       hasAffiliates: created.hasAffiliates !== false,
+      planTier: created.planTier || 'starter',
+      isDemoAccount: false,
       exp: Date.now() + authService.TOKEN_TTL_MS
     };
     const token = authService.signToken(userPayload);
@@ -542,6 +548,119 @@ app.post('/api/auth/onboarding', authService.requireAuth, (req, res) => {
 app.post('/api/auth/logout', (req, res) => {
   res.clearCookie(authService.SESSION_COOKIE_NAME, { path: '/' });
   res.json({ success: true });
+});
+
+// 0.0. SaaS Subscription Plans, Soft-Limit Quota & VietQR Upgrade APIs
+function buildUserPlanContext(authUser, fresh) {
+  const effectiveUser = {
+    ...(authUser || {}),
+    ...(fresh || {}),
+    planTier: plansService.normalizePlanTier(fresh?.planTier || authUser?.planTier, fresh?.role || authUser?.role)
+  };
+  const ctvCount = (effectiveUser.role === 'shop_owner' || effectiveUser.role === 'superadmin')
+    ? authService.listUsers(effectiveUser.role, effectiveUser.username).length
+    : 0;
+  const quota = plansService.getQuotaSummary(effectiveUser, { ctvCount });
+  return { effectiveUser, quota };
+}
+
+app.get('/api/plans/catalog', (req, res) => {
+  res.json({ success: true, plans: plansService.listPlans() });
+});
+
+app.get('/api/plans/me', authService.requireAuth, async (req, res) => {
+  try {
+    const fresh = authService.getUserByUsername(req.authUser.username);
+    const { effectiveUser, quota } = buildUserPlanContext(req.authUser, fresh);
+    const globalSettings = await getSettings();
+    const bankConfig = plansService.resolveSaasBankConfig(globalSettings || {});
+    const requests = plansService.listPlanRequestsForActor(effectiveUser);
+    res.json({
+      success: true,
+      plans: plansService.listPlans(),
+      quota,
+      bankConfig,
+      requests,
+      canDemoActivate: authService.DEMO_USERNAMES.has(effectiveUser.username)
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+app.post('/api/plans/upgrade-request', authService.requireAuth, async (req, res) => {
+  try {
+    const fresh = authService.getUserByUsername(req.authUser.username) || req.authUser;
+    const globalSettings = await getSettings();
+    const created = plansService.createPlanUpgradeRequest(fresh, req.body || {}, globalSettings || {});
+    res.status(201).json({
+      success: true,
+      request: created,
+      vietQrUrl: created.vietQrUrl,
+      message: `Đã tạo mã VietQR nâng cấp lên gói ${created.targetPlanName} và gửi Admin duyệt.`
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+app.post('/api/plans/demo-activate', authService.requireAuth, (req, res) => {
+  try {
+    const username = req.authUser?.username;
+    if (!authService.DEMO_USERNAMES.has(username)) {
+      return res.status(403).json({
+        success: false,
+        error: 'Chế độ kích hoạt dùng thử 1 chạm chỉ dành cho tài khoản Demo Ban Giám Khảo.'
+      });
+    }
+    const targetPlan = String(req.body?.targetPlan || 'pro').trim().toLowerCase();
+    const updated = authService.updateUserPlan(username, targetPlan);
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'Không tìm thấy tài khoản.' });
+    }
+    const nextPayload = {
+      ...req.authUser,
+      planTier: updated.planTier,
+      isDemoAccount: true,
+      exp: Date.now() + authService.TOKEN_TTL_MS
+    };
+    const token = authService.signToken(nextPayload);
+    res.cookie(authService.SESSION_COOKIE_NAME, token, getCookieOptions(authService.TOKEN_TTL_MS));
+    const { quota } = buildUserPlanContext(nextPayload, updated);
+    const planMeta = plansService.SAAS_PLANS[updated.planTier] || plansService.SAAS_PLANS.starter;
+    res.json({
+      success: true,
+      token,
+      user: nextPayload,
+      planTier: updated.planTier,
+      quota,
+      message: `Đã kích hoạt dùng thử gói ${planMeta.name} (${planMeta.priceLabel}) cho tài khoản Demo!`
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+app.patch('/api/plans/requests/:id', authService.requireSuperAdmin, (req, res) => {
+  try {
+    const { status } = req.body || {};
+    const updatedReq = plansService.updatePlanRequestStatus(req.params.id, { status }, req.authUser);
+    if (!updatedReq) {
+      return res.status(404).json({ success: false, error: 'Không tìm thấy yêu cầu nâng cấp gói.' });
+    }
+    if (updatedReq.status === 'approved') {
+      authService.updateUserPlan(updatedReq.username, updatedReq.targetPlan);
+    }
+    res.json({
+      success: true,
+      request: updatedReq,
+      message: updatedReq.status === 'approved'
+        ? `Đã duyệt nâng cấp tài khoản @${updatedReq.username} lên gói ${updatedReq.targetPlanName}!`
+        : `Đã từ chối yêu cầu nâng cấp của @${updatedReq.username}.`
+    });
+  } catch (error) {
+    res.status(error.statusCode || 400).json({ success: false, error: error.message });
+  }
 });
 
 // 0.1. 3-Tier Account & Role Management APIs (Admin Tổng -> Chủ shop -> CTV)
@@ -688,6 +807,9 @@ async function getEffectiveSettingsForUser(authUser) {
       orderAttributionSource: globalSettings.orderAttributionSource || 'pos_webhook',
       cookieWindowDays: Number(globalSettings.cookieWindowDays) || 14,
       webhookSecret: globalSettings.webhookSecret || 'autobiz_wh_secret_2026',
+      saasBankCode: globalSettings.saasBankCode || 'MB',
+      saasBankAccount: globalSettings.saasBankAccount || '0876637806',
+      saasBankName: globalSettings.saasBankName || 'VUONG GIA',
       enabledChannels: Object.assign(
         { facebook: true, instagram: true, tiktok: true, zalo: true, shopee: true },
         globalSettings.enabledChannels || {}
@@ -932,7 +1054,10 @@ app.post('/api/generate-content', authService.requireAuth, async (req, res) => {
       affiliateUrl: affiliateUrl || '',
       campaign: campaign || 'autobiz_2026'
     });
-    res.json(result);
+    plansService.recordAiUsage(req.authUser.username, 1);
+    const fresh = authService.getUserByUsername(req.authUser.username);
+    const { quota } = buildUserPlanContext(req.authUser, fresh);
+    res.json({ ...result, quota });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -965,7 +1090,10 @@ app.post('/api/ai/omni-generate', authService.requireAuth, async (req, res) => {
       )
     );
     const channels = Object.fromEntries(results);
-    res.json({ success: true, channels });
+    plansService.recordAiUsage(req.authUser.username, 1);
+    const fresh = authService.getUserByUsername(req.authUser.username);
+    const { quota } = buildUserPlanContext(req.authUser, fresh);
+    res.json({ success: true, channels, quota });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -1792,6 +1920,7 @@ app.post('/api/extension/push-post', authService.requireAuth, async (req, res) =
     // 1. AI or Fallback parse post content
     const textToParse = rawText || 'Sản phẩm chính hãng trên AutoBiz AI';
     const generated = await generatePostWithGemini(textToParse, settings, customPrice);
+    plansService.recordAiUsage(req.authUser.username, 1);
 
     const finalCode = generated.machineCode || extractExplicitMachineCode(textToParse) || String(Date.now()).slice(-4);
     const finalName = generated.parsedProduct?.name || generated.machineName || `Sản phẩm #${finalCode}`;

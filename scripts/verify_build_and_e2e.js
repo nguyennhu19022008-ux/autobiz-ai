@@ -57,14 +57,15 @@ function checkStaticPackaging() {
 
   // Kiểm tra query string cache-busting trong index.html & pitch-deck.html
   const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-  assert(indexHtml.includes('/css/style.css?v=20261206_v15'), 'Thiếu cache-busting v15 trên style.css trong index.html');
-  assert(indexHtml.includes('/js/autobiz.js?v=20261206_v15'), 'Thiếu cache-busting v15 trên autobiz.js trong index.html');
+  assert(indexHtml.includes('/css/style.css?v=20261206_v16'), 'Thiếu cache-busting v16 trên style.css trong index.html');
+  assert(indexHtml.includes('/js/autobiz.js?v=20261206_v16'), 'Thiếu cache-busting v16 trên autobiz.js trong index.html');
   assert(!indexHtml.includes('id="modalOnboarding"'), 'Vẫn còn sót modal onboarding cũ #modalOnboarding trong index.html');
   assert(indexHtml.includes('id="btnLogout"'), 'Thiếu nút Đăng xuất #btnLogout trong index.html');
   assert(indexHtml.includes('id="modalProfile"'), 'Thiếu modal Hồ sơ & Đổi mật khẩu #modalProfile trong index.html');
   assert(indexHtml.includes('id="btnExportPersonalData"'), 'Thiếu nút Xuất dữ liệu cá nhân #btnExportPersonalData trong index.html');
   assert(indexHtml.includes('id="formDeleteAccount"'), 'Thiếu form Quyền được lãng quên #formDeleteAccount trong index.html');
   assert(indexHtml.includes('id="surveyConsentNd13"'), 'Thiếu checkbox đồng thuận NĐ 13 >=16 tuổi #surveyConsentNd13 trong index.html');
+  assert(indexHtml.includes('id="landing-pricing"') && indexHtml.includes('id="modalSubscriptionPlans"'), 'Thiếu Bảng giá 3 gói SaaS & modal thanh toán VietQR');
   assert(indexHtml.includes('id="btnThemeToggle"'), 'Thiếu nút chuyển đổi Dual Theme #btnThemeToggle trong index.html');
   assert(indexHtml.includes('settingInstagramAccountId'), 'Thiếu cấu hình Instagram trong Settings');
   assert(indexHtml.includes('btnExtractUrlToModal'), 'Thiếu nút tự bóc tách URL sản phẩm');
@@ -115,8 +116,9 @@ async function runEndToEndVerify() {
       '/cockpit',
       '/privacy',
       '/terms',
-      '/css/style.css?v=20261206_v15',
-      '/js/autobiz.js?v=20261206_v15',
+      '/api/plans/catalog',
+      '/css/style.css?v=20261206_v16',
+      '/js/autobiz.js?v=20261206_v16',
       '/manifest.json',
       '/icons/icon.svg',
       '/icons/favicon-32.png',

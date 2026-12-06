@@ -51,7 +51,9 @@ async function runSuite() {
     'data/products.json',
     'data/affiliate_links.json',
     'data/payout_requests.json',
-    'data/webhook_logs.json'
+    'data/webhook_logs.json',
+    'data/plan_usage.json',
+    'data/plan_requests.json'
   ];
 
   try {
@@ -432,6 +434,88 @@ async function runSuite() {
       assert.strictEqual(reLogin.status, 401, 'Sau khi xóa vĩnh viễn không thể đăng nhập lại');
     })();
 
+    await record('TC18', 'Gói trả phí SaaS 3 cấp (Starter/Pro 199k/Team 499k), Soft-limit AI, VietQR & Demo 1-chạm', async () => {
+      // 1. Public catalog
+      const cat = await fetch(`${baseUrl}/api/plans/catalog`).then((r) => r.json());
+      assert.strictEqual(cat.success, true);
+      assert.strictEqual(cat.plans.length, 3);
+      assert.strictEqual(cat.plans.find((p) => p.id === 'pro')?.priceMonthly, 199000);
+      assert.strictEqual(cat.plans.find((p) => p.id === 'team')?.priceMonthly, 499000);
+
+      // 2. Unauth guard 401
+      const unauthPlan = await fetch(`${baseUrl}/api/plans/me`);
+      assert.strictEqual(unauthPlan.status, 401);
+
+      // 3. Soft-limit AI quota on Starter (6 calls -> softLimitExceeded=true, NEVER blocked HTTP 200)
+      for (let i = 0; i < 6; i++) {
+        const gRes = await fetch(`${baseUrl}/api/generate-content`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${shopToken}` },
+          body: JSON.stringify({ rawText: `San pham soft limit test ${i}`, category: 'tech', channel: 'facebook' })
+        });
+        assert.strictEqual(gRes.status, 200, 'Soft-limit giai đoạn thi không được chặn request AI');
+      }
+      const shopMe = await fetch(`${baseUrl}/api/plans/me`, {
+        headers: { Authorization: `Bearer ${shopToken}` }
+      }).then((r) => r.json());
+      assert.strictEqual(shopMe.quota.planId, 'starter');
+      assert(shopMe.quota.aiToday >= 6 && shopMe.quota.softLimitExceeded === true, 'Phải bật softLimitExceeded=true khi vượt 5 bài AI/ngày');
+
+      // 4. Non-demo user cannot call demo-activate (HTTP 403)
+      const nonDemoAct = await fetch(`${baseUrl}/api/plans/demo-activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${shopToken}` },
+        body: JSON.stringify({ targetPlan: 'pro' })
+      });
+      assert.strictEqual(nonDemoAct.status, 403);
+
+      // 5. Submit VietQR upgrade request -> Admin approves
+      const upReq = await fetch(`${baseUrl}/api/plans/upgrade-request`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${shopToken}` },
+        body: JSON.stringify({ targetPlan: 'pro' })
+      });
+      assert.strictEqual(upReq.status, 201);
+      const upJson = await upReq.json();
+      assert(upJson.vietQrUrl && upJson.vietQrUrl.includes('MB-0876637806') && upJson.vietQrUrl.includes('199000'));
+
+      // Non-superadmin cannot approve
+      const shopApprove = await fetch(`${baseUrl}/api/plans/requests/${upJson.request.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${shopToken}` },
+        body: JSON.stringify({ status: 'approved' })
+      });
+      assert.strictEqual(shopApprove.status, 403);
+
+      // Superadmin approves
+      const superLogin = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'superadmin', password: process.env.SUPERADMIN_PASSWORD || 'superadmin2026' })
+      }).then((r) => r.json());
+      const superApprove = await fetch(`${baseUrl}/api/plans/requests/${upJson.request.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superLogin.token}` },
+        body: JSON.stringify({ status: 'approved' })
+      });
+      assert.strictEqual(superApprove.status, 200);
+
+      const shopAfter = await fetch(`${baseUrl}/api/plans/me`, {
+        headers: { Authorization: `Bearer ${shopToken}` }
+      }).then((r) => r.json());
+      assert.strictEqual(shopAfter.quota.planId, 'pro');
+
+      // 6. Demo admin 1-click activate
+      const demoAct = await fetch(`${baseUrl}/api/plans/demo-activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+        body: JSON.stringify({ targetPlan: 'team' })
+      });
+      assert.strictEqual(demoAct.status, 200);
+      const demoActJson = await demoAct.json();
+      assert.strictEqual(demoActJson.planTier, 'team');
+    })();
+
     console.log(`\n=== KẾT QUẢ: ${results.filter((r) => r.status === 'PASS').length}/${results.length} TEST CASES PASSED (100%) ===\n`);
   } finally {
     server.close();
@@ -440,7 +524,7 @@ async function runSuite() {
       const fileName = path.basename(rel);
       const full = path.join(baseDataDir, fileName);
       if (fs.existsSync(full)) {
-        if (fileName === 'users.json' || fileName === 'payout_requests.json') {
+        if (['users.json', 'payout_requests.json', 'plan_usage.json', 'plan_requests.json'].includes(fileName)) {
           fs.unlinkSync(full);
         } else {
           fs.writeFileSync(full, '[]', 'utf8');
