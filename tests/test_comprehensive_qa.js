@@ -1,6 +1,6 @@
 /**
  * tests/test_comprehensive_qa.js
- * Bộ kiểm thử tự động toàn diện (38 Test Cases: 30 Local Functional/Security/FinTech + 8 Live Production)
+ * Bộ kiểm thử tự động toàn diện (39 Test Cases: 30 Local Functional/Security/FinTech + 9 Live Production)
  * Kiểm định: Auth & RBAC, Multi-Tenant, Click Tracking & Anti-Spam, Số liệu FinTech & Công thức toán học,
  * Webhook/CSV đối soát, VietQR Payouts, Studio AI & Dispatch, Hàng đợi bài đăng, Cài đặt đa người dùng & Production Live.
  */
@@ -64,7 +64,9 @@ async function runAllTests() {
     'data/payout_requests.json',
     'data/webhook_logs.json',
     'data/posts.json',
-    'data/user_settings.json'
+    'data/user_settings.json',
+    'data/plan_usage.json',
+    'data/plan_requests.json'
   ];
 
   // Shared test actors
@@ -1142,8 +1144,79 @@ async function runAllTests() {
         return `Tài khoản KOC thật ổn định: ${prodRes.products.length} SP, ${sumRes.summary.totalLinks} link, ${sumRes.summary.totalClicks} clicks`;
       }
     );
+
+    await runCase(
+      'PROD-09',
+      'Production SaaS Plans & Guard',
+      'Kiểm tra hệ thống 3 gói SaaS (/api/plans/catalog, bảo mật 401/403 & hạn mức mềm)',
+      'Catalog trả 3 gói (Starter/Pro/Team); Guest 401; Tài khoản thường gọi demo-activate bị 403; Demo admin đọc được canDemoActivate=true',
+      async () => {
+        const catRes = await fetch(`${PROD_URL}/api/plans/catalog`);
+        assert.strictEqual(catRes.status, 200);
+        const catData = await catRes.json();
+        assert.strictEqual(catData.success, true);
+        assert(Array.isArray(catData.plans) && catData.plans.length === 3);
+        const ids = catData.plans.map((p) => p.id);
+        assert(ids.includes('starter') && ids.includes('pro') && ids.includes('team'));
+
+        for (const [method, endpoint] of [
+          ['GET', '/api/plans/me'],
+          ['POST', '/api/plans/upgrade-request'],
+          ['POST', '/api/plans/demo-activate']
+        ]) {
+          const guestRes = await fetch(`${PROD_URL}${endpoint}`, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: method === 'POST' ? '{}' : undefined
+          });
+          assert.strictEqual(guestRes.status, 401, `Guest ${method} ${endpoint} phải bị 401`);
+        }
+
+        const realLogin = await fetch(`${PROD_URL}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'nguyennhu19022008@gmail.com', password: 'Vuonggi@19022009' })
+        });
+        assert.strictEqual(realLogin.status, 200);
+        const realData = await realLogin.json();
+
+        const realMeRes = await fetch(`${PROD_URL}/api/plans/me`, {
+          headers: { Authorization: `Bearer ${realData.token}` }
+        });
+        assert.strictEqual(realMeRes.status, 200);
+        const realMeData = await realMeRes.json();
+        assert.strictEqual(realMeData.canDemoActivate, false);
+
+        const nonDemoActivateRes = await fetch(`${PROD_URL}/api/plans/demo-activate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${realData.token}`
+          },
+          body: JSON.stringify({ targetPlan: 'pro' })
+        });
+        assert.strictEqual(nonDemoActivateRes.status, 403, 'Tài khoản thường phải bị chặn 403 khi gọi demo-activate');
+
+        const adminLogin = await fetch(`${PROD_URL}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: 'admin', password: 'autobiz2026' })
+        });
+        assert.strictEqual(adminLogin.status, 200);
+        const adminData = await adminLogin.json();
+
+        const adminMeRes = await fetch(`${PROD_URL}/api/plans/me`, {
+          headers: { Authorization: `Bearer ${adminData.token}` }
+        });
+        assert.strictEqual(adminMeRes.status, 200);
+        const adminMeData = await adminMeRes.json();
+        assert.strictEqual(adminMeData.canDemoActivate, true);
+        assert.strictEqual(adminMeData.quota.enforcementMode, 'soft_limit');
+        return `SaaS v16 Production chuẩn: 3 gói, Guest 401, Non-demo demo-activate bị 403, Demo admin canDemoActivate=true (${adminMeData.quota.planTier})`;
+      }
+    );
     } else {
-      console.log('  [SKIP] PROD-01..PROD-08 skipped (SKIP_PROD=1 pre-deploy local check)');
+      console.log('  [SKIP] PROD-01..PROD-09 skipped (SKIP_PROD=1 pre-deploy local check)');
     }
   } finally {
     server.close();
@@ -1152,7 +1225,7 @@ async function runAllTests() {
       const fileName = path.basename(rel);
       const full = path.join(baseDataDir, fileName);
       if (fs.existsSync(full)) {
-        if (['users.json', 'payout_requests.json', 'user_settings.json'].includes(fileName)) {
+        if (['users.json', 'payout_requests.json', 'user_settings.json', 'plan_usage.json', 'plan_requests.json'].includes(fileName)) {
           fs.unlinkSync(full);
         } else {
           fs.writeFileSync(full, '[]', 'utf8');
