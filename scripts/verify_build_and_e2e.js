@@ -57,17 +57,24 @@ function checkStaticPackaging() {
 
   // Kiểm tra query string cache-busting trong index.html & pitch-deck.html
   const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-  assert(indexHtml.includes('/css/style.css?v=20261202_v14'), 'Thiếu cache-busting v14 trên style.css trong index.html');
-  assert(indexHtml.includes('/js/autobiz.js?v=20261202_v14'), 'Thiếu cache-busting v14 trên autobiz.js trong index.html');
+  assert(indexHtml.includes('/css/style.css?v=20261206_v15'), 'Thiếu cache-busting v15 trên style.css trong index.html');
+  assert(indexHtml.includes('/js/autobiz.js?v=20261206_v15'), 'Thiếu cache-busting v15 trên autobiz.js trong index.html');
   assert(!indexHtml.includes('id="modalOnboarding"'), 'Vẫn còn sót modal onboarding cũ #modalOnboarding trong index.html');
   assert(indexHtml.includes('id="btnLogout"'), 'Thiếu nút Đăng xuất #btnLogout trong index.html');
   assert(indexHtml.includes('id="modalProfile"'), 'Thiếu modal Hồ sơ & Đổi mật khẩu #modalProfile trong index.html');
+  assert(indexHtml.includes('id="btnExportPersonalData"'), 'Thiếu nút Xuất dữ liệu cá nhân #btnExportPersonalData trong index.html');
   assert(indexHtml.includes('id="formDeleteAccount"'), 'Thiếu form Quyền được lãng quên #formDeleteAccount trong index.html');
+  assert(indexHtml.includes('id="surveyConsentNd13"'), 'Thiếu checkbox đồng thuận NĐ 13 >=16 tuổi #surveyConsentNd13 trong index.html');
   assert(indexHtml.includes('id="btnThemeToggle"'), 'Thiếu nút chuyển đổi Dual Theme #btnThemeToggle trong index.html');
   assert(indexHtml.includes('settingInstagramAccountId'), 'Thiếu cấu hình Instagram trong Settings');
   assert(indexHtml.includes('btnExtractUrlToModal'), 'Thiếu nút tự bóc tách URL sản phẩm');
   assert(indexHtml.includes('btnCopyBioLink'), 'Thiếu nút Copy Link Bio');
   assert(indexHtml.includes('modalVietQr'), 'Thiếu modal đối soát VietQR');
+
+  assert(fs.existsSync(path.join(ROOT, 'public/privacy.html')), 'Thiếu public/privacy.html');
+  assert(fs.existsSync(path.join(ROOT, 'public/terms.html')), 'Thiếu public/terms.html');
+  assert(fs.existsSync(path.join(ROOT, 'public/icons/favicon-32.png')), 'Thiếu public/icons/favicon-32.png');
+  assert(fs.existsSync(path.join(ROOT, 'public/icons/apple-touch-icon.png')), 'Thiếu public/icons/apple-touch-icon.png');
 
   const pitchHtml = fs.readFileSync(path.join(ROOT, 'public/pitch-deck.html'), 'utf8');
   assert(!pitchHtml.includes('slide-zero') && !pitchHtml.includes('VUONGGIA'), 'Vẫn còn Slide 0 bản quyền trong pitch-deck.html');
@@ -75,7 +82,7 @@ function checkStaticPackaging() {
 
   const extFiles = fs.readdirSync(path.join(ROOT, 'extension'));
   assert(!extFiles.includes('fb_robot.js') && !extFiles.includes('fb_robot.css'), 'Vẫn còn fb_robot.js/css trong extension/');
-  console.log('- [OK] Đã gắn cache-busting (?v=20261202_v14), bỏ Slide 0, bỏ fb_robot và đầy đủ tính năng v14.');
+  console.log('- [OK] Đã gắn cache-busting (?v=20261206_v15), bỏ Slide 0, bỏ fb_robot và đầy đủ tính năng NĐ 13 v15.');
 
   // Kiểm tra Responsive & Calm Mobile Performance trong style.css
   const styleCss = fs.readFileSync(path.join(ROOT, 'public/css/style.css'), 'utf8');
@@ -106,10 +113,14 @@ async function runEndToEndVerify() {
       '/app',
       '/dashboard',
       '/cockpit',
-      '/css/style.css?v=20261202_v14',
-      '/js/autobiz.js?v=20261202_v14',
+      '/privacy',
+      '/terms',
+      '/css/style.css?v=20261206_v15',
+      '/js/autobiz.js?v=20261206_v15',
       '/manifest.json',
       '/icons/icon.svg',
+      '/icons/favicon-32.png',
+      '/icons/apple-touch-icon.png',
       '/slides',
       '/pitch-deck',
       '/charts/chart1_b2b_scale_channels.png',
@@ -122,7 +133,7 @@ async function runEndToEndVerify() {
     }
 
     // 1b. Kiểm tra API bảo vệ trả về HTTP 401 khi chưa đăng nhập
-    const protectedApis = ['/api/settings', '/api/products', '/api/affiliate/links', '/api/analytics/summary'];
+    const protectedApis = ['/api/settings', '/api/products', '/api/affiliate/links', '/api/analytics/summary', '/api/auth/me/export'];
     for (const ep of protectedApis) {
       const r = await fetch(`${baseUrl}${ep}`);
       assert.strictEqual(r.status, 401, `Endpoint ${ep} khi chưa đăng nhập phải trả về HTTP 401 thay vì ${r.status}`);

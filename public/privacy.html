@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chính Sách Bảo Mật Dữ Liệu Cá Nhân (Nghị định 13/2023/NĐ-CP) — AutoBiz AI</title>
+  <meta name="description" content="Chính sách bảo vệ dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP của nền tảng AutoBiz AI." />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/css/style.css?v=20261206_v15" />
+  <style>
+    body { background: #F9FAFB; color: #09090B; }
+    .legal-shell { max-width: 920px; margin: 0 auto; padding: 32px 24px 64px; }
+    .legal-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid #E4E4E7; margin-bottom: 32px; flex-wrap: wrap; }
+    .legal-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: #09090B; font-weight: 700; font-size: 16px; }
+    .legal-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .legal-doc { background: #FFFFFF; border: 1px solid #E4E4E7; border-radius: 10px; padding: 36px; }
+    .legal-kicker { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #047857; margin-bottom: 8px; }
+    .legal-title { font-size: 30px; font-weight: 800; line-height: 1.2; color: #09090B; margin-bottom: 10px; }
+    .legal-meta { font-size: 13px; color: #52525B; padding-bottom: 20px; border-bottom: 1px solid #E4E4E7; margin-bottom: 24px; }
+    .legal-section { margin-bottom: 24px; }
+    .legal-section h2 { font-size: 17px; font-weight: 700; color: #09090B; margin-bottom: 8px; }
+    .legal-section p, .legal-section li { font-size: 15px; line-height: 1.65; color: #27272A; }
+    .legal-section ul { padding-left: 20px; margin-top: 6px; }
+    .legal-section li { margin-bottom: 6px; }
+    .legal-contact { background: #F4F4F5; border: 1px solid #E4E4E7; border-radius: 8px; padding: 18px 20px; margin-top: 28px; }
+    @media (max-width: 640px) { .legal-doc { padding: 22px 18px; } .legal-title { font-size: 24px; } }
+  </style>
+</head>
+<body>
+  <main class="legal-shell">
+    <header class="legal-topbar">
+      <a href="/" class="legal-brand">
+        <img src="/icons/icon.svg" alt="AutoBiz AI" width="32" height="32" />
+        <span>AutoBiz AI</span>
+      </a>
+      <nav class="legal-actions">
+        <a href="/terms" class="btn btn-secondary btn-sm">Điều khoản sử dụng</a>
+        <a href="/" class="btn btn-primary btn-sm">← Về Trang chủ</a>
+      </nav>
+    </header>
+
+    <article class="legal-doc">
+      <div class="legal-kicker">Tuân thủ Nghị định 13/2023/NĐ-CP &amp; An toàn thông tin</div>
+      <h1 class="legal-title">Chính Sách Bảo Mật &amp; Bảo Vệ Dữ Liệu Cá Nhân</h1>
+      <div class="legal-meta">
+        Cập nhật hiệu lực: Tháng 12/2026 • Áp dụng cho WebApp AutoBiz AI, Trang Link Bio <code>/u/:username</code> và Chrome Extension Collector v2.0.
+      </div>
+
+      <section class="legal-section">
+        <h2>1. Nguyên tắc Tối thiểu hóa Dữ liệu (Điều 3, Nghị định 13/2023/NĐ-CP)</h2>
+        <p>AutoBiz AI chỉ thu thập các thông tin tối thiểu cần thiết cho mục đích vận hành tiếp thị đa kênh và đối soát hoa hồng minh bạch:</p>
+        <ul>
+          <li>Thông tin định danh tài khoản: Tên đăng nhập, Email đăng ký, Tên hiển thị/tên Shop và mã định danh Cộng tác viên (<code>sub_id</code>).</li>
+          <li>Thông tin đối soát chi trả hoa hồng (chỉ khi CTV chủ động gửi yêu cầu rút tiền VietQR): Mã ngân hàng, Số tài khoản và Tên chủ tài khoản.</li>
+          <li>Hệ thống <strong>không</strong> lưu trữ trái phép dữ liệu khách mua cuối (họ tên, địa chỉ, số điện thoại người mua hàng qua link rút gọn <code>/r/:code</code>).</li>
+        </ul>
+      </section>
+
+      <section class="legal-section">
+        <h2>2. Mã hóa Kỹ thuật &amp; Cô lập Dữ liệu Đa Khách Hàng (Điều 11)</h2>
+        <ul>
+          <li><strong>Mật khẩu tài khoản:</strong> Được băm một chiều với salt ngẫu nhiên theo chuẩn <code>crypto.scrypt</code>; phiên đăng nhập sử dụng JWT ký số kết hợp cookie <code>HttpOnly</code> và giới hạn tần suất (Rate Limit HTTP 429) chống dò mật khẩu.</li>
+          <li><strong>Khóa API &amp; Token kết nối:</strong> Toàn bộ khóa nhạy cảm (Facebook Page Token, Instagram Token, TikTok, Zalo OA, Shopee Partner Key, Telegram, Gemini API Key) được mã hóa đối xứng <strong>AES-256-GCM</strong> trước khi lưu trữ và che ẩn khi hiển thị trên trình duyệt.</li>
+          <li><strong>Cô lập Multi-Tenant:</strong> Cơ sở dữ liệu đám mây Supabase PostgreSQL kích hoạt Row Level Security (RLS) và kiểm tra quyền sở hữu ở tầng API, bảo đảm dữ liệu giữa các Shop hoàn toàn độc lập.</li>
+        </ul>
+      </section>
+
+      <section class="legal-section">
+        <h2>3. Quyền của Chủ thể Dữ liệu (Điều 9 — Truy cập, Xuất &amp; Xóa vĩnh viễn)</h2>
+        <ul>
+          <li><strong>Quyền đồng thuận:</strong> Người dùng tự nguyện xác nhận đồng ý trước khi đăng ký và có thể cấu hình/ngắt kết nối từng kênh mạng xã hội bất kỳ lúc nào.</li>
+          <li><strong>Quyền truy cập &amp; xuất dữ liệu (<code>GET /api/auth/me/export</code>):</strong> Người dùng có thể tải toàn bộ hồ sơ cá nhân, danh mục sản phẩm và lịch sử đối soát của mình dưới định dạng <code>.json</code> ngay trong mục <em>Hồ sơ cá nhân &amp; Bảo mật</em>.</li>
+          <li><strong>Quyền được lãng quên (<code>DELETE /api/auth/me</code>):</strong> Người dùng có quyền yêu cầu xóa vĩnh viễn tài khoản, cấu hình API và thông tin liên hệ khỏi hệ thống bất kỳ lúc nào.</li>
+        </ul>
+      </section>
+
+      <section class="legal-section">
+        <h2>4. Bảo vệ Người chưa đủ 16 tuổi &amp; Kiểm duyệt Nội dung (Điều 20)</h2>
+        <ul>
+          <li>Người dùng đăng ký tài khoản cần xác nhận từ đủ <strong>16 tuổi trở lên</strong>.</li>
+          <li>Hệ thống tự động kiểm duyệt và từ chối đăng tải các mặt hàng thuộc danh mục cấm kinh doanh hoặc hạn chế tiếp thị trực tuyến (thuốc lá điện tử/vape/pod chill, cờ bạc/cá độ, rượu mạnh, chất kích thích...).</li>
+        </ul>
+      </section>
+
+      <div class="legal-contact">
+        <h2 style="font-size: 16px; margin-bottom: 6px;">5. Đầu mối Tiếp nhận &amp; Xử lý Yêu cầu Dữ liệu Cá nhân</h2>
+        <p style="font-size: 14px; color: #27272A; line-height: 1.6;">
+          <strong>Đơn vị quản lý:</strong> Nhóm dự án AutoBiz AI — Trường THPT Nguyễn Du (xã Ngãi Giao, TP. Hồ Chí Minh)<br />
+          <strong>Email chính thức:</strong> <a href="mailto:nguyennhu19022008@gmail.com" style="color: #09090B; font-weight: 600;">nguyennhu19022008@gmail.com</a><br />
+          <strong>Hotline hỗ trợ kỹ thuật &amp; bảo mật:</strong> <a href="tel:0876637806" style="color: #09090B; font-weight: 600;">0876637806</a>
+        </p>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

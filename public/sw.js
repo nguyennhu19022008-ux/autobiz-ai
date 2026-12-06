@@ -1,10 +1,11 @@
-const CACHE_NAME = 'autobiz-ai-v14';
+const CACHE_NAME = 'autobiz-ai-v15';
 const STATIC_ASSETS = [
   '/',
-  '/css/style.css?v=20261202_v14',
-  '/js/autobiz.js?v=20261202_v14',
+  '/css/style.css?v=20261206_v15',
+  '/js/autobiz.js?v=20261206_v15',
   '/manifest.json',
-  '/icons/icon.svg'
+  '/icons/icon.svg',
+  '/icons/favicon-32.png'
 ];
 
 self.addEventListener('install', (event) => {

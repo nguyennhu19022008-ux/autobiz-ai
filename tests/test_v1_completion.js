@@ -405,6 +405,17 @@ async function runSuite() {
       });
       assert.strictEqual(badProd.status, 400, 'Sản phẩm cấm (vape/pod chill) phải bị chặn HTTP 400');
 
+      // Export personal data (ND 13 Art 9)
+      const expRes = await fetch(`${baseUrl}/api/auth/me/export`, {
+        headers: { Authorization: `Bearer ${regDel.token}` }
+      });
+      assert.strictEqual(expRes.status, 200, 'GET /api/auth/me/export phải trả HTTP 200');
+      const expText = await expRes.text();
+      assert(!expText.includes('enc:v1:') && !expText.includes('EAAG_TEST_SECRET_TOKEN'), 'Export dữ liệu không được làm lộ token thô hay chuỗi mã hóa');
+      const expJson = JSON.parse(expText);
+      assert.strictEqual(expJson.success, true);
+      assert(expJson.profile && !expJson.profile.password, 'Export profile không được chứa password hash');
+
       // Delete account completely
       const delRes = await fetch(`${baseUrl}/api/auth/me`, {
         method: 'DELETE',

@@ -12,7 +12,9 @@
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/admin/", "destination": "/index.html" },
     { "source": "/slides", "destination": "/pitch-deck.html" },
-    { "source": "/pitch-deck", "destination": "/pitch-deck.html" }
+    { "source": "/pitch-deck", "destination": "/pitch-deck.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" }
   ],
   "headers": [
     {

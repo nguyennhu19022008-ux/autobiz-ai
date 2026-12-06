@@ -283,9 +283,15 @@ app.get('/u/:username', async (req, res) => {
 </html>`);
 });
 
-// Dedicated routes for 16:9 Pitch Deck Presentation (CV17 - Phase 6)
+// Dedicated routes for 16:9 Pitch Deck Presentation & ND 13 Legal Pages
 app.get(['/slides', '/pitch-deck'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'pitch-deck.html'));
+});
+app.get('/privacy', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'privacy.html'));
+});
+app.get('/terms', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'terms.html'));
 });
 app.use('/charts', express.static(path.join(__dirname, 'charts')));
 
@@ -411,6 +417,50 @@ app.post('/api/auth/change-password', authService.requireAuth, (req, res) => {
     res.json({ success: true, message: 'Đổi mật khẩu thành công! Mật khẩu mới đã được mã hóa an toàn.' });
   } catch (error) {
     res.status(400).json({ success: false, error: error.message });
+  }
+});
+
+app.get('/api/auth/me/export', authService.requireAuth, async (req, res) => {
+  try {
+    const user = req.authUser;
+    const userRecord = authService.getUserByUsername(user?.username) || user;
+    const { password: _ignoredPassword, ...safeProfile } = userRecord || {};
+    const effectiveSettings = sanitizeSettingsForClient(await getEffectiveSettingsForUser(user));
+    const scopedProducts = catalogService.listProducts({
+      owner: user?.username || null,
+      role: user?.role,
+      persona: user?.persona || null,
+      shopOwner: user?.shopOwner || null
+    });
+    const scopedLinks = affiliateService.listAffiliateLinks({
+      subId: user?.role === 'ctv' ? user.subId : null,
+      owner: user?.username || null,
+      role: user?.role
+    });
+    const payoutData = payoutsService.listPayoutsForUser(user);
+    const scopedPayouts = Array.isArray(payoutData?.requests) ? payoutData.requests : [];
+    const cleanFileUser = String(user?.username || 'user').replace(/[^a-zA-Z0-9_.-]/g, '_');
+
+    res.setHeader('Content-Disposition', `attachment; filename="autobiz-personal-data-${cleanFileUser}.json"`);
+    res.json({
+      success: true,
+      exportedAt: new Date().toISOString(),
+      legalBasis: 'Nghị định 13/2023/NĐ-CP (Điều 9 - Quyền truy cập dữ liệu)',
+      profile: safeProfile,
+      settings: effectiveSettings,
+      summary: {
+        productsCount: scopedProducts.length,
+        linksCount: scopedLinks.length,
+        payoutsCount: scopedPayouts.length
+      },
+      data: {
+        products: scopedProducts,
+        affiliateLinks: scopedLinks,
+        payouts: scopedPayouts
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 

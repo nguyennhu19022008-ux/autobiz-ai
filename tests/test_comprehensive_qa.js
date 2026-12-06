@@ -979,30 +979,34 @@ async function runAllTests() {
     await runCase(
       'PROD-02',
       'Production Assets',
-      'Kiểm tra trang chủ & tài nguyên giao diện mới (?v=20261202_v14) trả HTTP 200 (0 lỗi 404)',
-      'index.html chứa Dual Theme & v14; style.css, autobiz.js, 5 ảnh Landing, manifest.json, icon.svg đều 200 OK',
+      'Kiểm tra trang chủ & tài nguyên giao diện mới (?v=20261206_v15) trả HTTP 200 (0 lỗi 404)',
+      'index.html chứa Dual Theme & v15; style.css, autobiz.js, 4 ảnh Landing, manifest.json, icon.svg, favicon-32.png, /privacy, /terms đều 200 OK',
       async () => {
         const htmlRes = await fetch(`${PROD_URL}/`);
         assert.strictEqual(htmlRes.status, 200);
         const html = await htmlRes.text();
-        assert(html.includes('style.css?v=20261202_v14') && html.includes('autobiz.js?v=20261202_v14'));
+        assert(html.includes('style.css?v=20261206_v15') && html.includes('autobiz.js?v=20261206_v15'));
         assert(html.includes('data-theme="dark"') && html.includes('btnThemeToggle'));
 
         const assets = [
-          '/css/style.css?v=20261202_v14',
-          '/js/autobiz.js?v=20261202_v14',
+          '/css/style.css?v=20261206_v15',
+          '/js/autobiz.js?v=20261206_v15',
           '/images/landing/dashboard-dark.png',
           '/images/landing/studio-dark.png',
           '/images/landing/bio-public.png',
           '/images/landing/reconcile-dark.png',
           '/manifest.json',
-          '/icons/icon.svg'
+          '/icons/icon.svg',
+          '/icons/favicon-32.png',
+          '/icons/apple-touch-icon.png',
+          '/privacy',
+          '/terms'
         ];
         for (const a of assets) {
           const r = await fetch(`${PROD_URL}${a}`);
           assert.strictEqual(r.status, 200, `${a} trả ${r.status}`);
         }
-        return '8/8 tài nguyên trang chủ, ảnh minh họa & Dual Theme v12 trả HTTP 200 OK';
+        return `${assets.length}/${assets.length} tài nguyên trang chủ, trang NĐ 13 & Dual Theme v15 trả HTTP 200 OK`;
       }
     );
 

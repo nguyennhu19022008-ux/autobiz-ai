@@ -350,7 +350,9 @@
     // Close mobile sidebar if open
     closeMobileSidebar();
 
-    // Load data specific to view
+    // Load data specific to view only when authenticated (0 console 401s on Landing/Guest)
+    if (!state.authUser) return;
+
     if (viewName === 'analytics') {
       loadAnalyticsSummary(true);
     } else if (viewName === 'catalog') {
@@ -382,6 +384,7 @@
 
   // ======================== PHÂN HỆ 1: TỔNG QUAN & FINTECH ========================
   async function loadAnalyticsSummary(showSkeleton = false) {
+    if (!state.authUser) return;
     const startTs = performance.now();
     if (showSkeleton) {
       showAnalyticsSkeleton();
@@ -1541,6 +1544,7 @@
           const modal = $('#modalAuthRole');
           if (modal) modal.classList.remove('open');
         }
+        switchView(state.currentView || 'analytics');
       } else {
         state.authUser = null;
         sessionStorage.removeItem('autobiz_logged_in');
@@ -2569,6 +2573,36 @@
       });
     }
 
+    // Quyền truy cập & Xuất dữ liệu cá nhân (.JSON) theo Nghị định 13/2023/NĐ-CP
+    const btnExportPersonalData = $('#btnExportPersonalData');
+    if (btnExportPersonalData) {
+      btnExportPersonalData.addEventListener('click', async () => {
+        const orig = btnExportPersonalData.textContent;
+        btnExportPersonalData.disabled = true;
+        btnExportPersonalData.textContent = 'Đang chuẩn bị bản sao...';
+        try {
+          const res = await fetch('/api/auth/me/export');
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error || 'Không thể xuất dữ liệu cá nhân.');
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+          const dlUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = dlUrl;
+          a.download = `autobiz-personal-data-${state.authUser?.username || 'user'}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(dlUrl);
+          showToast('Đã tải xuống bản sao dữ liệu cá nhân (.JSON)!');
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          btnExportPersonalData.disabled = false;
+          btnExportPersonalData.textContent = orig;
+        }
+      });
+    }
+
     // Bio Link Copy, Shop Invite Link Copy, URL Extractor & VietQR Payout bindings
     const btnCopyBioLink = $('#btnCopyBioLink');
     if (btnCopyBioLink) {
@@ -2919,6 +2953,11 @@
     if (formSurveyStep1) {
       formSurveyStep1.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const consentEl = $('#surveyConsentNd13');
+        if (consentEl && !consentEl.checked) {
+          showToast('Vui lòng xác nhận đủ 16 tuổi và đồng ý Chính sách bảo mật (NĐ 13/2023/NĐ-CP).', true);
+          return;
+        }
         pendingSurveyUser = {
           email: $('#surveyEmail')?.value?.trim() || '',
           displayName: $('#surveyDisplayName')?.value?.trim() || '',
