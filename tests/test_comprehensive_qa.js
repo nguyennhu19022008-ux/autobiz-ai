@@ -981,18 +981,19 @@ async function runAllTests() {
     await runCase(
       'PROD-02',
       'Production Assets',
-      'Kiểm tra trang chủ & tài nguyên giao diện mới (?v=20261206_v16) trả HTTP 200 (0 lỗi 404)',
-      'index.html chứa Dual Theme, Bảng giá 3 gói & v16; style.css, autobiz.js, 4 ảnh Landing, manifest.json, icon.svg, favicon-32.png, /privacy, /terms, /api/plans/catalog đều 200 OK',
+      'Kiểm tra trang chủ & tài nguyên giao diện mới (?v=20261210_v18) trả HTTP 200 (0 lỗi 404)',
+      'index.html chứa Dual Theme, Bảng giá 3 gói, Filter Tabs, FAQ & v18; style.css, autobiz.js, 4 ảnh Landing, manifest.json, icon.svg, favicon-32.png, /privacy, /terms, /api/plans/catalog đều 200 OK',
       async () => {
         const htmlRes = await fetch(`${PROD_URL}/`);
         assert.strictEqual(htmlRes.status, 200);
         const html = await htmlRes.text();
-        assert(html.includes('style.css?v=20261206_v16') && html.includes('autobiz.js?v=20261206_v16'));
+        assert(html.includes('style.css?v=20261210_v18') && html.includes('autobiz.js?v=20261210_v18'));
         assert(html.includes('data-theme="dark"') && html.includes('btnThemeToggle') && html.includes('landing-pricing'));
+        assert(html.includes('landingCategoryTabs') && html.includes('landingFaqList'));
 
         const assets = [
-          '/css/style.css?v=20261206_v16',
-          '/js/autobiz.js?v=20261206_v16',
+          '/css/style.css?v=20261210_v18',
+          '/js/autobiz.js?v=20261210_v18',
           '/images/landing/dashboard-dark.png',
           '/images/landing/studio-dark.png',
           '/images/landing/bio-public.png',
