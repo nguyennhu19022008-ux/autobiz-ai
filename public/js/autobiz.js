@@ -126,8 +126,8 @@
     if (saved === 'light' || saved === 'dark') {
       applyTheme(saved, false);
     } else {
-      // Dark Mode is the default FinTech theme; still listen for live OS theme preference changes
-      applyTheme('dark', false);
+      // Light Editorial is the default theme; still listen for live OS theme preference changes
+      applyTheme('light', false);
       if (window.matchMedia) {
         const mq = window.matchMedia('(prefers-color-scheme: dark)');
         const onSystemChange = (ev) => {
@@ -3289,6 +3289,46 @@
       });
     }
     if (btnLandingBottomRegister) btnLandingBottomRegister.addEventListener('click', openRegisterSurvey);
+
+    // Landing Category Filter Tabs & FAQ Accordion (AI Studio pattern)
+    const landingCategoryTabs = $('#landingCategoryTabs');
+    const landingGalleryGrid = $('#landingGalleryGrid');
+    if (landingCategoryTabs && landingGalleryGrid) {
+      landingCategoryTabs.addEventListener('click', (e) => {
+        const tab = e.target.closest('.landing-filter-tab');
+        if (!tab) return;
+        const filter = tab.getAttribute('data-filter') || 'all';
+        $$('.landing-filter-tab', landingCategoryTabs).forEach((btn) => {
+          const active = btn === tab;
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-selected', String(active));
+        });
+        $$('.landing-media-card', landingGalleryGrid).forEach((card) => {
+          const cat = card.getAttribute('data-category');
+          card.classList.toggle('is-hidden', filter !== 'all' && cat !== filter);
+        });
+      });
+    }
+
+    const landingFaqList = $('#landingFaqList');
+    if (landingFaqList) {
+      landingFaqList.addEventListener('click', (e) => {
+        const trigger = e.target.closest('.landing-faq-trigger');
+        if (!trigger) return;
+        const item = trigger.closest('.landing-faq-item');
+        if (!item) return;
+        const willOpen = !item.classList.contains('is-open');
+        $$('.landing-faq-item', landingFaqList).forEach((el) => {
+          el.classList.remove('is-open');
+          const btn = el.querySelector('.landing-faq-trigger');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+        });
+        if (willOpen) {
+          item.classList.add('is-open');
+          trigger.setAttribute('aria-expanded', 'true');
+        }
+      });
+    }
     if (btnBypassToWorkspace) {
       btnBypassToWorkspace.addEventListener('click', () => {
         openLoginFromLanding();

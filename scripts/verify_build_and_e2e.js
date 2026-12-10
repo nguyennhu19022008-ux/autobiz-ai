@@ -57,8 +57,8 @@ function checkStaticPackaging() {
 
   // Kiểm tra query string cache-busting trong index.html & pitch-deck.html
   const indexHtml = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-  assert(indexHtml.includes('/css/style.css?v=20261206_v16'), 'Thiếu cache-busting v16 trên style.css trong index.html');
-  assert(indexHtml.includes('/js/autobiz.js?v=20261206_v16'), 'Thiếu cache-busting v16 trên autobiz.js trong index.html');
+  assert(indexHtml.includes('/css/style.css?v=20261210_v18'), 'Thiếu cache-busting v18 trên style.css trong index.html');
+  assert(indexHtml.includes('/js/autobiz.js?v=20261210_v18'), 'Thiếu cache-busting v18 trên autobiz.js trong index.html');
   assert(!indexHtml.includes('id="modalOnboarding"'), 'Vẫn còn sót modal onboarding cũ #modalOnboarding trong index.html');
   assert(indexHtml.includes('id="btnLogout"'), 'Thiếu nút Đăng xuất #btnLogout trong index.html');
   assert(indexHtml.includes('id="modalProfile"'), 'Thiếu modal Hồ sơ & Đổi mật khẩu #modalProfile trong index.html');
